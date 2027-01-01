@@ -76,7 +76,7 @@ var attemptLabels = map[string]string{
 	"running":                "генерируется",
 	"downloading":            "получение результата",
 	"download_pending":       "получение результата",
-	"watermark_free_pending": "получение результата без логотипа",
+	"watermark_free_pending": "ждём ссылку на результат",
 	"outputs_pending":        "получение результатов",
 	"downloaded":             "результат получен, ожидает просмотра",
 	"failed":                 "ошибка генерации, требует решения",

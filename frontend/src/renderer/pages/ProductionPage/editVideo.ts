@@ -4,8 +4,26 @@
  * окончательную проверку делает он же при создании попытки.
  */
 import { productionTexts } from '@shared/texts/production';
-import type { PackageEdit } from '@shared/types';
-import type { ProductionEditSource } from '@shared/production-workflow';
+import type { CastView, PackageEdit } from '@shared/types';
+import type { ProductionEditOptions, ProductionEditSource } from '@shared/production-workflow';
+
+/** Изображение и подпись; для кастинга сохраняется код героя. */
+export interface EditItem {
+  path: string;
+  entity?: string;
+  label: string;
+}
+
+/** Изображения сущностей «В кадре» плана с файлами, доступными для просмотра. */
+export function editCastImages(heroes: ProductionEditOptions['heroes'], cast: CastView | null): EditItem[] {
+  return heroes.flatMap((hero) => {
+    const entity = cast?.cast?.entities.find((item) => item.id === hero.code);
+    return (entity?.images ?? []).flatMap((relative, index) => {
+      const path = cast?.imagePaths[relative];
+      return path ? [{ path, entity: hero.code, label: productionTexts.editVideo.inputs.castImage({ name: hero.name, index: index + 1 }) }] : [];
+    });
+  });
+}
 
 /** Участок исходника в секундах. */
 export interface EditSegment {
@@ -55,11 +73,12 @@ export function initialEditSegment(source: Pick<ProductionEditSource, 'seconds' 
 /** Чем участок не годится: invalid — не заданы или вне ролика, short и long — длина вне предела режима. null — годится. */
 export type EditSegmentProblem = 'invalid' | 'short' | 'long';
 
-export function editSegmentProblem(
-  segment: Partial<EditSegment>,
-  total: number,
-  limits: { minSeconds: number; maxSeconds: number }
-): EditSegmentProblem | null {
+export interface EditSegmentLimits {
+  minSeconds: number;
+  maxSeconds: number;
+}
+
+export function editSegmentProblem(segment: Partial<EditSegment>, total: number, limits: EditSegmentLimits): EditSegmentProblem | null {
   const { start, end } = segment;
   if (start === undefined || end === undefined || start < 0 || end > total + 5e-4 || end <= start) return 'invalid';
   // Допуск на тысячные: длина считается из округлённых секунд полей.
@@ -67,6 +86,11 @@ export function editSegmentProblem(
   if (length < limits.minSeconds - 1e-6) return 'short';
   if (length > limits.maxSeconds + 1e-6) return 'long';
   return null;
+}
+
+export function editSegmentProblemText(problem: EditSegmentProblem, limits: EditSegmentLimits): string {
+  const texts = productionTexts.editVideo.segment;
+  return problem === 'invalid' ? texts.invalid : texts[problem]({ min: formatEditSeconds(limits.minSeconds), max: formatEditSeconds(limits.maxSeconds) });
 }
 
 /** Длина участка в секундах до тысячных. */

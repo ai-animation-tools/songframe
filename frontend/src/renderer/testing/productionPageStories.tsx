@@ -25,9 +25,12 @@ import type {
 } from '@shared/types';
 import type {
   ProductionEditOptions,
+  ProductionExternalEditOptions,
   ProductionFramePrompt,
   ProductionProposal,
   ProductionRequestOptions,
+  ProductionShootingAdvice,
+  ProductionShootingOption,
   ProductionWorkflowView
 } from '@shared/production-workflow';
 import { registerMediaProviderForTests } from '@shared/media-providers';
@@ -165,6 +168,16 @@ export function storyEditOptions(kit: boolean, maxInputs = 3, heroes: { code: st
   };
 }
 
+export function storyVideoGuideOptions(path: string, windowSeconds = 5): ProductionExternalEditOptions {
+  return {
+    source: { video: 'external', path, seconds: 12, frameRate: '24/1' },
+    windowSeconds,
+    heroes: [{ code: 'hero', name: 'Фёдор' }],
+    replace: { minSeconds: 3, maxSeconds: 10 },
+    motion: { minSeconds: 3, maxSeconds: 30.5, imageDirectionMaxSeconds: 10 }
+  };
+}
+
 export function pageShot(id: string, overrides: Partial<ShotProduction> = {}): ShotProduction {
   return productionShot({
     id,
@@ -279,6 +292,8 @@ export interface ProductionPageModelOptions {
   references?: boolean;
   /** Провайдер видео правит готовое видео: у планов есть «Исправить деталь», окно получает пределы режима и создаёт попытки правки. */
   edit?: { maxInputs?: number; runMs?: number };
+  videoGuide?: boolean;
+  shooting?: { options: ProductionShootingOption[]; report: ProductionShootingAdvice['report']; holdFirst?: boolean };
 }
 
 interface PageModel {
@@ -475,6 +490,8 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
         return timer;
       };
       const wait = (ms: number): Promise<void> => new Promise((resolve) => later(ms, resolve, resolve));
+      let adviceRuns = 0;
+      const shootingModels = new Map<string, string>();
       const reviewReason = options.scenarioReview ? 'Утвердите кастинг, части и планы на странице «Сценарий».' : null;
       const model: PageModel = {
         view: {
@@ -682,6 +699,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
           ...(byReferences ? { generationMethod: 'references' as const, canEditReferences: referencesEditable } : {}),
           ...(byEdit ? { generationMethod: 'edit' as const, canRevise: !!pkg?.prompt && !pkg.request } : {}),
           ...(options.edit ? { editAvailable: true } : {}),
+          ...(options.videoGuide && !pkg ? { externalEditAvailable: true } : {}),
           ...(promptRevision && !byEdit ? { canRevise: true, reviseStage: 'prompt' as const } : {}),
           ...(requestNext ? { nextStage: 'request' as const, canContinue: true } : {}),
           ...(manual ? { manual: true, canBuildManual: !!pkg && !manualReason, videoProvider: TEST_PROVIDER } : {}),
@@ -766,7 +784,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
         sheets: sheetStoryApi(),
         animatic: fragment.overrides.animatic,
         // Имена сущностей на карточках референсов берутся из кастинга проекта.
-        ...(options.references || options.edit
+        ...(options.references || options.edit || options.videoGuide
           ? {
               cast: {
                 view: async () => ({
@@ -780,7 +798,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
                         short_name: 'Фёдор',
                         role: '',
                         appearance: '',
-                        images: options.edit ? ['source/hero.png'] : [],
+                        images: options.edit || options.videoGuide ? ['source/hero.png'] : [],
                         initial_state: {}
                       },
                       {
@@ -798,7 +816,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
                     properties: {}
                   },
                   manifest: null,
-                  imagePaths: (options.edit
+                  imagePaths: (options.edit || options.videoGuide
                     ? { 'source/hero.png': `${STORY_IMAGE_PATH}?cast=hero`, 'source/friend.png': `${STORY_IMAGE_PATH}?cast=friend` }
                     : {}) as Record<string, string>,
                   problems: []
@@ -809,6 +827,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
         ...(options.savedLooks
           ? { savedLooks: createSavedLooksModel(options.savedLooks, () => (options.savedLooks?.heroes ?? []).map((hero) => hero.code)) }
           : {}),
+        ...(options.shooting ? { agents: { cancel: async (id: string) => workflowAgentJob({ id, status: 'cancelled' }) } } : {}),
         production: {
           acceptedKit: async (_project, shot) => {
             const kit = options.acceptedKit?.(shot);
@@ -1349,16 +1368,37 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
           // Запуск агента здесь не моделируется: фиксируется только действие и способ новой попытки, как их принял бы Go.
           start: async (input) => {
             model.attemptStarts = [...model.attemptStarts, `${input.action}:${input.method ?? 'по умолчанию'}`];
-            const { action, note, stage, keyframes, looks, method, sheet } = input;
-            model.lastStartParameters = JSON.stringify({ action, note, stage, keyframes, looks, method, sheet });
+            const { action, note, stage, keyframes, looks, method, sheet, shootingModel } = input;
+            model.lastStartParameters = JSON.stringify({ action, note, stage, keyframes, looks, method, sheet, shootingModel });
             publish();
             return workflowSnapshot(input.project, input.shot, input.packageDir);
+          },
+          shootingChoices: async (project) => {
+            checked(project);
+            return { options: structuredClone(options.shooting?.options ?? []), reason: '' };
+          },
+          startShootingAdvice: async (project) => {
+            checked(project);
+            if (!options.shooting) throw new Error('В истории не задан ответ агента.');
+            adviceRuns++;
+            return { jobId: `shooting-${adviceRuns}`, status: 'running', message: '', report: null };
+          },
+          shootingAdvice: async (project, _shot, jobId) => {
+            checked(project);
+            if (!options.shooting) throw new Error('В истории не задан ответ агента.');
+            if (options.shooting.holdFirst && jobId === 'shooting-1') return { jobId, status: 'running', message: '', report: null };
+            return { jobId, status: 'ready', message: '', report: structuredClone(options.shooting.report) };
           },
           // Как Go: пределы режима правки и исходники — оригинал попытки или оригинал с принятым участком и принятый ролик комплекта.
           editOptions: async (project, _shot, dir) => {
             checked(project);
             if (!options.edit) throw new Error('Правка видео недоступна: провайдер видео проекта не правит готовые ролики.');
             return structuredClone(storyEditOptions(!dir, options.edit.maxInputs, options.savedLooks?.heroes));
+          },
+          externalEditOptions: async (project, _shot, path) => {
+            checked(project);
+            if (!options.videoGuide) throw new Error('Внешний эталон недоступен.');
+            return storyVideoGuideOptions(path);
           },
           createEdit: async (input) => {
             // Долгая локальная подготовка отвечает тем же видом после завершения; окно ждёт фактический итог.
@@ -1369,18 +1409,33 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               if (!found) throw new Error('План не найден: обновите страницу.');
               return { shot: found };
             })();
-            const limits = storyEditOptions(!input.packageDir, options.edit?.maxInputs);
+            const external = !!input.externalPath;
+            const guide = input.externalPath ? storyVideoGuideOptions(input.externalPath) : null;
+            const limits = guide
+              ? {
+                  minSeconds: input.motionDirection ? guide.motion!.minSeconds : guide.replace!.minSeconds,
+                  maxSeconds:
+                    input.motionDirection === 'image_direction'
+                      ? (guide.motion!.imageDirectionMaxSeconds ?? guide.motion!.maxSeconds)
+                      : input.motionDirection === 'motion_direction'
+                        ? guide.motion!.maxSeconds
+                        : guide.replace!.maxSeconds,
+                  maxInputs: 1
+                }
+              : storyEditOptions(!input.packageDir, options.edit?.maxInputs);
             const length = input.end - input.start;
             if (length < limits.minSeconds || length > limits.maxSeconds)
               throw new Error(`Участок исходного видео должен быть от ${limits.minSeconds} до ${limits.maxSeconds} с, а выбрано ${length.toFixed(1)} с.`);
             if (input.images.length + input.looks.length > limits.maxInputs)
               throw new Error(`Режим правки принимает не больше ${limits.maxInputs} картинок и образов вместе.`);
-            if (!input.packageDir && !input.video) throw new Error('Выберите, какое видео исправлять: участок оригинала или принятый ролик.');
+            if (external && (input.images.length !== 1 || input.looks.length)) throw new Error('Выберите одно фото для видео-эталона.');
+            if (!external && !input.packageDir && !input.video) throw new Error('Выберите, какое видео исправлять: участок оригинала или принятый ролик.');
             const relative = `plan/batches/${shot.id}-attempt-0${shot.packages.length + 1}`;
             const created = editPackage({
               dir: `${PAGE_PROJECT}/${relative}`,
               relative,
               shot: shot.id,
+              ...(external ? { stageLabel: 'Видео-эталон выбран: ждёт видеопромпт' } : {}),
               references: input.images.map((image, index) => ({
                 id: `R0${index + 1}`,
                 role: 'entity' as const,
@@ -1391,24 +1446,26 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
                 approved: true
               })),
               edit: {
-                from: input.packageDir ? 'attempt' : 'kit',
+                from: external ? 'external' : input.packageDir ? 'attempt' : 'kit',
                 package: input.packageDir ? (shot.packages.find((item) => item.dir === input.packageDir)?.relative ?? null) : null,
-                video: input.video ?? 'original',
-                source: `assets/shots/${shot.id}/original.mp4`,
+                video: external ? 'external' : (input.video ?? 'original'),
+                ...(input.motionDirection ? { motionDirection: input.motionDirection } : {}),
+                source: external ? '' : `assets/shots/${shot.id}/original.mp4`,
                 startSeconds: input.start,
                 endSeconds: input.end,
                 seconds: length,
-                path: STORY_VIDEO_PATH,
+                path: external ? '/mock/story-derived-source-150.mp4' : STORY_VIDEO_PATH,
                 request: input.request,
                 looks: input.looks.map((code) => ({ code, name: code }))
               }
             });
             shot.packages = [...shot.packages, created];
+            if (input.shootingModel) shootingModels.set(created.dir, input.shootingModel);
             shot.stageLabel = created.stageLabel;
             touch(created);
             model.edits = [
               ...model.edits,
-              `${input.video ?? 'попытка'} ${input.start}–${input.end} с, картинок ${input.images.length}, образов ${input.looks.length}: ${input.request}`
+              `${external ? (input.motionDirection ?? 'замена') : (input.video ?? 'попытка')} ${input.start}–${input.end} с, картинок ${input.images.length}, образов ${input.looks.length}: ${input.request}`
             ];
             publish();
             return workflowSnapshot(input.project, input.shot, created.dir);
@@ -1552,7 +1609,14 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             if (options.videoRequestError) throw new Error(options.videoRequestError);
             const number = model.requestBuilds.length + 1;
             const requestDir = `${pkg.dir}/request-0${number}`;
-            const chosen = change?.model ?? REQUEST_MODELS[0].id;
+            const external = pkg.edit?.from === 'external' ? pkg.edit : null;
+            const motion = external?.motionDirection;
+            const chosen = change?.model ?? shootingModels.get(dir) ?? (motion ? 'test-motion' : external ? 'test-edit' : REQUEST_MODELS[0].id);
+            const baseParameters = motion
+              ? { motionDirection: motion, keepOriginalSound: false, resolution: '1080p' }
+              : external
+                ? { duration: Math.round(external.seconds), aspect_ratio: 'auto', single_take: true, sound: false, resolution: '1080p' }
+                : { duration: (pkg.timing?.request_seconds ?? 5) + (pkg.sheet ? 1 : 0) };
             const parameters = change?.parameters ?? {};
             pkg.stage = 'request_choice';
             pkg.stageLabel = 'Запрос подготовлен';
@@ -1560,11 +1624,11 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               dir: requestDir,
               kind: 'video',
               provider: TEST_PROVIDER,
-              command: 'image_to_video',
+              command: motion ? 'motion_control' : external ? 'edit_video' : 'image_to_video',
               sha256: String(number).repeat(64),
               model: chosen,
               parameters: {
-                duration: (pkg.timing?.request_seconds ?? 5) + (pkg.sheet ? 1 : 0),
+                ...baseParameters,
                 ...parameters,
                 ...(change?.resolution ? { resolution: change.resolution } : {})
               },
@@ -1574,12 +1638,12 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
                 ? [{ slot: 'first_image', role: 'first', path: 'inputs/story-image.png', imagePath: requestDir + '/inputs/story-image.png' }]
                 : pkg.generationMethod === 'edit'
                   ? [
-                      { slot: 'video_1', role: 'Исходное видео правки', path: 'inputs/01.mp4', imagePath: STORY_VIDEO_PATH },
+                      { slot: motion ? 'video' : 'video_1', role: 'Исходное видео правки', path: 'inputs/01.mp4', imagePath: STORY_VIDEO_PATH },
                       ...(pkg.references ?? []).map((reference, index) => ({
-                        slot: `image_${index + 1}`,
+                        slot: motion ? 'image' : `image_${index + 1}`,
                         role: 'Референс',
                         path: `inputs/0${index + 2}.png`,
-                        imagePath: reference.imagePath ?? STORY_IMAGE_PATH
+                        imagePath: external ? STORY_IMAGE_PATH : (reference.imagePath ?? STORY_IMAGE_PATH)
                       }))
                     ]
                   : pkg.keyframes.map((frame, index) => ({
@@ -1737,7 +1801,10 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
                 version: `sha-own-${index}`,
                 approved: false
               }));
-              if (!existing) shot.packages = [...shot.packages, pkg];
+              if (!existing) {
+                shot.packages = [...shot.packages, pkg];
+                if (input.shootingModel) shootingModels.set(pkg.dir, input.shootingModel);
+              }
               shot.state = 'progress';
               ask(shot, pkg, { stage: 'description_review', question: 'Утвердить описание?', options: ['approve', 'revise'], asked_at: DATE });
               shot.stageLabel = pkg.stageLabel;
@@ -1777,7 +1844,10 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               approved: false
             }));
             ownFramePrompts.set(pkg.dir, frames);
-            if (!existing) shot.packages = [...shot.packages, pkg];
+            if (!existing) {
+              shot.packages = [...shot.packages, pkg];
+              if (input.shootingModel) shootingModels.set(pkg.dir, input.shootingModel);
+            }
             shot.state = 'progress';
             ask(shot, pkg, { stage: 'description_review', question: 'Утвердить описание?', options: ['approve', 'revise'], asked_at: DATE });
             shot.stageLabel = pkg.stageLabel;

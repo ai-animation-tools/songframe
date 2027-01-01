@@ -1,0 +1,226 @@
+package productionworkflow
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+
+	"songframe/internal/dynvalue"
+	"songframe/internal/mediaapi"
+)
+
+const (
+	motionFromVideo = "motion_direction"
+	motionFromImage = "image_direction"
+
+	textExternalEditUnavailable    = "Съёмка по видео-эталону недоступна у провайдера видео проекта."
+	textExternalEditPlanKind       = "Съёмка по видео-эталону недоступна для речевого плана, плана из опор и производного плана."
+	textExternalEditSourceConflict = "Для новой попытки по видео-эталону выберите один внешний ролик."
+	textExternalEditOneImage       = "Выберите одно изображение героя из кастинга или с диска."
+	textExternalEditSourceFile     = "Выберите существующий видеофайл."
+	textExternalReplaceUnavailable = "Замена героя в видео недоступна у провайдера видео проекта."
+	textExternalMotionUnavailable  = "Перенос движения недоступен у провайдера видео проекта."
+	textExternalMotionDirection    = "Выберите, откуда взять ориентацию героя: из видео или изображения."
+	textExternalMotionMarks        = "Для переноса движения опишите сцену и героя обычным текстом без меток входов и образов."
+	textExternalEditLookMarks      = "Для съёмки по видео-эталону укажите героя словами или меткой его фотографии [#R01]."
+)
+
+// ExternalEditOptions — параметры внешнего эталона и доступных для него способов съёмки.
+// Внешний файл остаётся входом окна и не записывается в проект.
+type ExternalEditOptions struct {
+	Source        EditSourceOption `json:"source"`
+	Heroes        []EditHero       `json:"heroes"`
+	WindowSeconds float64          `json:"windowSeconds"`
+	Replace       *EditModeOption  `json:"replace"`
+	Motion        *EditModeOption  `json:"motion"`
+}
+
+// EditModeOption — длина входного участка и причина недоступности конкретного файла.
+type EditModeOption struct {
+	MinSeconds               float64 `json:"minSeconds"`
+	MaxSeconds               float64 `json:"maxSeconds"`
+	ImageDirectionMaxSeconds float64 `json:"imageDirectionMaxSeconds,omitempty"`
+	UnavailableReason        string  `json:"unavailableReason,omitempty"`
+}
+
+func isExternalEdit(c *Context) bool {
+	if !c.EditMethod {
+		return false
+	}
+	record := editRecord(c)
+	return record != nil && record.Value("from") == editFromExternal
+}
+
+func editMotionDirection(c *Context) string {
+	if !isExternalEdit(c) {
+		return ""
+	}
+	direction, _ := dynvalue.Get(editRecord(c), "motion_direction").(string)
+	return direction
+}
+
+func (w *Workflow) externalEditModes(c *Context) *mediaapi.VideoRules {
+	rules := w.videoModeRules(c)
+	if rules == nil || (rules.Edit == nil && rules.Motion == nil) {
+		return nil
+	}
+	return rules
+}
+
+func externalEditPlanReason(c *Context) string {
+	if c.DerivedFrom != "" || c.StaticShot || c.Scene.Value("lipsync") == true {
+		return textExternalEditPlanKind
+	}
+	return ""
+}
+
+func (w *Workflow) externalEditReason(c *Context) string {
+	if reason := externalEditPlanReason(c); reason != "" {
+		return reason
+	}
+	if w.externalEditModes(c) == nil {
+		return textExternalEditUnavailable
+	}
+	return ""
+}
+
+// ExternalEditOptionsFor читает метаданные файла отменяемым локальным заданием.
+func (w *Workflow) ExternalEditOptionsFor(ctx context.Context, project, shot, path string) (ExternalEditOptions, error) {
+	c, err := ReadContext(project, shot, "")
+	if err != nil {
+		return ExternalEditOptions{}, err
+	}
+	if reason := externalEditPlanReason(c); reason != "" {
+		return ExternalEditOptions{}, errors.New(reason)
+	}
+	rules := w.externalEditModes(c)
+	if rules == nil {
+		return ExternalEditOptions{}, errors.New(textExternalEditUnavailable)
+	}
+	source, err := externalEditPath(path)
+	if err != nil {
+		return ExternalEditOptions{}, err
+	}
+	var probe EditProbe
+	if err := w.localMedia(ctx, c.Project, "Чтение видео-эталона "+shot, "edit_options", func(ctx context.Context) error {
+		var err error
+		probe, err = w.probeVideo(ctx, source)
+		return err
+	}); err != nil {
+		return ExternalEditOptions{}, err
+	}
+	options := ExternalEditOptions{
+		Source:        EditSourceOption{Video: editFromExternal, Path: path, Seconds: probe.Seconds, FrameRate: probe.FrameRate},
+		WindowSeconds: c.Window,
+		Heroes:        []EditHero{},
+	}
+	for _, entity := range shotEntities(c) {
+		if entity.Kind == "character" {
+			options.Heroes = append(options.Heroes, EditHero{Code: entity.Code, Name: entity.Name})
+		}
+	}
+	if edit := rules.Edit; edit != nil {
+		options.Replace = &EditModeOption{MinSeconds: edit.MinSeconds, MaxSeconds: edit.MaxSeconds, UnavailableReason: replacementMediaReason(edit, probe)}
+	}
+	if motion := rules.Motion; motion != nil {
+		options.Motion = &EditModeOption{
+			MinSeconds: motion.MinSeconds, MaxSeconds: motion.MaxSeconds, ImageDirectionMaxSeconds: motion.ImageDirectionMaxSeconds,
+			UnavailableReason: motionMediaReason(motion, probe),
+		}
+	}
+	return options, nil
+}
+
+func externalEditPath(path string) (string, error) {
+	if !filepath.IsAbs(path) {
+		return "", errors.New(textExternalEditSourceFile)
+	}
+	real, err := dynvalue.Realpath(path)
+	if err != nil {
+		return "", errors.New(textExternalEditSourceFile)
+	}
+	info, err := os.Stat(real)
+	if err != nil || !info.Mode().IsRegular() {
+		return "", errors.New(textExternalEditSourceFile)
+	}
+	return real, nil
+}
+
+func replacementMediaReason(rules *mediaapi.EditRules, probe EditProbe) string {
+	switch {
+	case rules.SDROnly && probe.HDR:
+		return "Для замены героя выберите видео в SDR."
+	case rules.MinFPS > 0 && probe.FPS < rules.MinFPS-1e-6 || rules.MaxFPS > 0 && probe.FPS > rules.MaxFPS+1e-6:
+		return fmt.Sprintf("Для замены героя выберите видео с частотой от %g до %g кадров/с.", rules.MinFPS, rules.MaxFPS)
+	}
+	return ""
+}
+
+func checkExternalEditSize(path string, rules *mediaapi.EditRules) error {
+	if rules.MaxBytes == 0 {
+		return nil
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return err
+	}
+	if info.Size() > rules.MaxBytes {
+		return fmt.Errorf("Подготовленный участок больше %g МБ. Сократите его или выберите другой ролик.", float64(rules.MaxBytes)/1e6)
+	}
+	return nil
+}
+
+func motionMediaReason(rules *mediaapi.MotionRules, probe EditProbe) string {
+	switch {
+	case rules.SDROnly && probe.HDR:
+		return "Для переноса движения выберите видео в SDR."
+	case rules.MinShortEdge > 0 && min(probe.Width, probe.Height) < rules.MinShortEdge:
+		return fmt.Sprintf("Для переноса движения короткая сторона видео должна быть не меньше %d пикселей.", rules.MinShortEdge)
+	case rules.MaxLongEdge > 0 && max(probe.Width, probe.Height) > rules.MaxLongEdge:
+		return fmt.Sprintf("Для переноса движения длинная сторона видео должна быть не больше %d пикселей.", rules.MaxLongEdge)
+	}
+	return ""
+}
+
+func (w *Workflow) checkExternalEdit(c *Context, direction string, probe EditProbe, seconds float64) error {
+	rules := w.externalEditModes(c)
+	if rules == nil {
+		return errors.New(textExternalEditUnavailable)
+	}
+	var minimum, maximum float64
+	switch direction {
+	case "":
+		if rules.Edit == nil {
+			return errors.New(textExternalReplaceUnavailable)
+		}
+		if reason := replacementMediaReason(rules.Edit, probe); reason != "" {
+			return errors.New(reason)
+		}
+		minimum, maximum = rules.Edit.MinSeconds, rules.Edit.MaxSeconds
+	case motionFromVideo, motionFromImage:
+		if rules.Motion == nil {
+			return errors.New(textExternalMotionUnavailable)
+		}
+		if reason := motionMediaReason(rules.Motion, probe); reason != "" {
+			return errors.New(reason)
+		}
+		minimum, maximum = rules.Motion.MinSeconds, rules.Motion.MaxSeconds
+		if direction == motionFromImage {
+			maximum = rules.Motion.ImageDirectionMaxSeconds
+		}
+	default:
+		return errors.New(textExternalMotionDirection)
+	}
+	if seconds < minimum-1e-6 || seconds > maximum+1e-6 {
+		return fmt.Errorf("Участок видео-эталона — %s с. Для выбранного способа нужен участок от %s до %s с. Измените границы или выберите другой ролик.",
+			dynvalue.ToFixed(seconds, 2), dynvalue.NumberToString(minimum), dynvalue.NumberToString(maximum))
+	}
+	return nil
+}
+
+func positiveFinite(number float64) bool {
+	return number > 0 && !math.IsInf(number, 0)
+}

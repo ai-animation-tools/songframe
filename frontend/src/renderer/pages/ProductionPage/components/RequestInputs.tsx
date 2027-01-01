@@ -6,6 +6,7 @@ import { productionTexts } from '@shared/texts/production';
 import type { PackageView } from '@shared/types';
 import { ImageGallery, type GalleryImage } from '../../../components/ImageGallery';
 import { ImageThumbnail } from '../../../components/ImageThumbnail';
+import { VideoPlayer } from '../../../components/VideoPlayer';
 import { editSegmentLabel } from '../editVideo';
 
 /** Сохраняет порядок запроса, включая разные роли одной и той же копии файла. */
@@ -26,6 +27,11 @@ export function RequestInputs({ request, edit }: { request: NonNullable<PackageV
   return (
     <Stack spacing={1}>
       {edit ? <Typography variant="body2">{editSegmentLabel(edit)}</Typography> : null}
+      {edit?.from === 'external' && items[0]?.imagePath ? (
+        <Box sx={{ maxWidth: 640 }}>
+          <VideoPlayer path={items[0].imagePath} version={request.sha256 ?? undefined} label={productionTexts.videoGuide.segment} />
+        </Box>
+      ) : null}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
         {items.map((item, index) => (
           <Stack key={index} spacing={0.5} sx={{ width: item.image ? 160 : '100%', maxWidth: '100%' }}>

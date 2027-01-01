@@ -36,6 +36,14 @@ const editContract = " " +
 	"Если передан editVideo, попытка исправляет готовый ролик плана по просьбе editVideo.request: описания, опор, длительности и выбора модели нет, этап только prompt. " +
 	"Верни prompt и translation по правилам «Правка готового видео»: исходник — метка [#V01], картинки — метки [#R01] с ID из attachedReferences, герои с образом — метки из savedLooks; обозначения провайдера не пиши, приложение заменит метки по месту входа в запросе."
 
+const externalReplaceContract = " " +
+	"Если editVideo.source=external и editVideo.motion_direction отсутствует, замени героя, указанного в editVideo.request, героем с приложенного фото. Сохрани действие, темп, камеру, фон и остальных участников исходного ролика. " +
+	"Верни prompt и translation. Укажи ролик меткой [#V01], а фото героя меткой [#R01] из attachedReferences. Обозначения провайдера подставит приложение."
+
+const externalMotionContract = " " +
+	"Если передан editVideo.motion_direction, опиши сцену и героя с приложенного изображения по просьбе editVideo.request. Движение бери из видео. Сохранение его фона и камеры не требуется. " +
+	"Верни prompt и translation обычным текстом без меток входов и образов."
+
 // referencesContract — дополнение контракта задания попытки по референсам (referencesVideo в
 // контексте). Пишется только в такие задания: промпты и эталоны попыток по опорам не меняются.
 const referencesContract = " " +
@@ -80,7 +88,8 @@ func skillText(stage string, videoProvider, imageProvider any, method string) st
 
 // agentPrompt — промпт задания этапа stage: скилл и режим приложения output=proposal; у попытки
 // по референсам и попытки правки (method) — с их частью скилла и контракта.
-func agentPrompt(stage string, videoProvider, imageProvider any, method string) string {
+func agentPrompt(stage string, videoProvider, imageProvider any, c *Context) string {
+	method := c.method()
 	if method == methodSheet {
 		instructions, _ := resources.SkillFile(resources.SkillScene, "references/sheet-video.md")
 		guide, _ := providers.SheetGuide(videoProvider)
@@ -92,7 +101,14 @@ func agentPrompt(stage string, videoProvider, imageProvider any, method string) 
 	case methodReferences:
 		text += referencesContract
 	case methodEdit:
-		text += editContract
+		switch {
+		case editMotionDirection(c) != "":
+			text += externalMotionContract
+		case isExternalEdit(c):
+			text += externalReplaceContract
+		default:
+			text += editContract
+		}
 	}
 	return text
 }
@@ -173,7 +189,12 @@ func agentContext(c *Context, input contextInput) string {
 		value.Set("scheme", c.Scheme)
 	}
 	value.Set("brief", input.briefs)
-	value.Set("settings", c.Settings)
+	settings := c.Settings
+	if c.ShootingModel != "" {
+		settings = settings.Clone()
+		settings.Set("model", c.ShootingModel)
+	}
+	value.Set("settings", settings)
 	if c.Workflow == nil {
 		value.Set("existing", nil)
 	} else {

@@ -36,6 +36,7 @@ type OwnInput struct {
 	Shot           string            `json:"shot"`
 	PackageDir     string            `json:"packageDir,omitempty"`
 	Method         string            `json:"method,omitempty"`
+	ShootingModel  string            `json:"shootingModel,omitempty"`
 	Stage          string            `json:"stage"`
 	Description    string            `json:"description,omitempty"`
 	RequestSeconds float64           `json:"requestSeconds,omitempty"`
@@ -144,7 +145,7 @@ func (w *Workflow) SaveOwn(ctx context.Context, input OwnInput) (View, error) {
 // и запись готового предложения без задания агента. Возвращает номер предложения и пакет, к
 // которому его применит Apply.
 func (w *Workflow) prepareOwn(input OwnInput) (string, string, error) {
-	start := StartInput{Project: input.Project, Shot: input.Shot, PackageDir: input.PackageDir, Method: input.Method, Sheet: input.Sheet, Action: "revise", Stage: &input.Stage, own: true}
+	start := StartInput{Project: input.Project, Shot: input.Shot, PackageDir: input.PackageDir, Method: input.Method, ShootingModel: input.ShootingModel, Sheet: input.Sheet, Action: "revise", Stage: &input.Stage, own: true}
 	if input.PackageDir == "" {
 		start.Action, start.Stage = "prepare", nil
 	}

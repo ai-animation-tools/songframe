@@ -101,6 +101,8 @@ type MotionRules struct {
 	MinSeconds, MaxSeconds, ImageDirectionMaxSeconds float64
 	MinShortEdge, MaxLongEdge                        int
 	SDROnly                                          bool
+	// SoundParameters — переключатели звука, которые остаются выключенными в попытке.
+	SoundParameters []string
 	// Defaults — значения параметров режима, как VideoRules.Defaults.
 	Defaults []ParameterDefault
 }
@@ -123,8 +125,14 @@ type EditRules struct {
 	// MinSeconds и MaxSeconds — допустимая длина исходника в секундах.
 	MinSeconds float64
 	MaxSeconds float64
+	// Ограничения прямого видеовхода применяются к внешнему ролику для новой попытки.
+	SDROnly        bool
+	MinFPS, MaxFPS float64
+	MaxBytes       int64
 	// MaxInputs — сколько картинок и сохранённых образов вместе принимает модель рядом с видео.
 	MaxInputs int
+	// SoundParameters — переключатели звука, которые остаются выключенными у внешнего видео.
+	SoundParameters []string
 	// Defaults — значения параметров режима, как VideoRules.Defaults; пропорции правки задаёт
 	// исходник, поэтому настройка проекта к ним не применяется.
 	Defaults []ParameterDefault

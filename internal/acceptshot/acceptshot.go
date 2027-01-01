@@ -1308,7 +1308,7 @@ func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int
 		input := dict(snapshotInputs[0])
 		if edit := dict(workflow.Value("edit")); edit != nil && input.Value("role") == mediaapi.EditSourceRole && edit.Value("sha256") == input.Value("sha256") {
 			segment := toolrt.NewDict()
-			for _, key := range []string{"from", "video", "start_frame", "end_frame", "frame_rate", "start_seconds", "end_seconds", "seconds", "sha256"} {
+			for _, key := range []string{"from", "video", "motion_direction", "start_frame", "end_frame", "frame_rate", "start_seconds", "end_seconds", "seconds", "sha256"} {
 				if value, ok := edit.Get(key); ok {
 					segment.Set(key, value)
 				}

@@ -100,7 +100,7 @@ type SavedLooksService struct {
 
 // LookModels — источник ожидаемой модели видео плана и её предела образов.
 type LookModels interface {
-	ExpectedLookModel(ctx context.Context, project string, method string) (productionworkflow.LookModel, error)
+	ExpectedLookModelForChoice(ctx context.Context, project, method, shootingModel string) (productionworkflow.LookModel, error)
 }
 
 // NewSavedLooksService — группа на каталоге состояния и таблице адаптеров приложения; models —
@@ -358,9 +358,9 @@ func (s *SavedLooksService) Remove(ctx context.Context, project, look string) (S
 
 // Shot — savedLooks.shot: герои «В кадре» плана shot со статусами образов одним бесплатным
 // списком библиотеки. method — способ попытки: "references" (новая попытка по референсам) или
-// "edit" (правка видео) — модель ожидается из режима способа; "" — по опорам. Сбой списка приходит
-// в Error, как у View.
-func (s *SavedLooksService) Shot(ctx context.Context, project, shot string, method string) (ShotLooksView, error) {
+// "edit" (правка видео) — модель ожидается из режима способа; "" — по опорам.
+// shootingModel — явный выбор модели в этих режимах. Сбой списка приходит в Error, как у View.
+func (s *SavedLooksService) Shot(ctx context.Context, project, shot, method, shootingModel string) (ShotLooksView, error) {
 	references := method == "references"
 	provider, looks, err := s.library(project)
 	if err != nil || looks == nil {
@@ -375,7 +375,7 @@ func (s *SavedLooksService) Shot(ctx context.Context, project, shot string, meth
 		view.Heroes[index] = ShotLook{Code: entity.Code, Name: entity.Name, Kind: entity.Kind, Status: savedlooks.StatusNone}
 	}
 	if s.models != nil {
-		model, err := s.models.ExpectedLookModel(ctx, project, method)
+		model, err := s.models.ExpectedLookModelForChoice(ctx, project, method, shootingModel)
 		if err != nil {
 			return wire.Done(view, err)
 		}

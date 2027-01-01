@@ -13,13 +13,14 @@ import (
 // Контекст проекта, плана и пакета берётся из открытой панели; отсутствие параметра сохраняет
 // обычные правила Start. Указатель Looks различает отсутствие выбора и явно пустой список.
 type RetryInput struct {
-	Sheet     *production.Sheet `json:"sheet,omitempty"`
-	Action    string            `json:"action"`
-	Note      *string           `json:"note,omitempty"`
-	Stage     *string           `json:"stage,omitempty"`
-	Keyframes *int              `json:"keyframes,omitempty"`
-	Looks     *[]string         `json:"looks,omitempty"`
-	Method    string            `json:"method,omitempty"`
+	Sheet         *production.Sheet `json:"sheet,omitempty"`
+	Action        string            `json:"action"`
+	Note          *string           `json:"note,omitempty"`
+	Stage         *string           `json:"stage,omitempty"`
+	Keyframes     *int              `json:"keyframes,omitempty"`
+	Looks         *[]string         `json:"looks,omitempty"`
+	Method        string            `json:"method,omitempty"`
+	ShootingModel string            `json:"shootingModel,omitempty"`
 }
 
 // cloneStartInput отделяет параметры запуска от указателей и списка вызывающей стороны до
@@ -65,6 +66,9 @@ func retryTree(input StartInput) *dynvalue.Object {
 	if input.Method != "" {
 		tree.Set("method", input.Method)
 	}
+	if model := dynvalue.Trim(input.ShootingModel); model != "" {
+		tree.Set("shootingModel", model)
+	}
 	return tree
 }
 
@@ -88,6 +92,9 @@ func (s *Stored) Retry() (*RetryInput, error) {
 				return nil, errors.New(textRetryParametersInvalid)
 			}
 		}
+	}
+	if value := value.Value("shootingModel"); value != dynvalue.Undefined && !isText(value) {
+		return nil, errors.New(textRetryParametersInvalid)
 	}
 	if field := value.Value("keyframes"); field != dynvalue.Undefined && !dynvalue.IsInteger(field) {
 		return nil, errors.New(textRetryParametersInvalid)

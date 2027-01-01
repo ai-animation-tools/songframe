@@ -54,20 +54,22 @@ type Reference struct {
 }
 
 // Edit — PackageEdit: исходник попытки правки готового видео из workflow.edit. From — attempt
-// (результат попытки Package) или kit (принятый комплект плана); Video — original или accepted;
+// (результат попытки Package), kit (принятый комплект плана) или external (внешний эталон).
+// У внешнего эталона Source пуст, MotionDirection задан только при переносе движения.
 // Source — исходный файл от проекта; StartSeconds и EndSeconds — взятый участок в секундах
 // источника, Seconds — его длина; Path — абсолютный путь вырезанного участка в попытке, если файл
 // есть; Request — что исправить, словами пользователя.
 type Edit struct {
-	From         string  `json:"from"`
-	Package      *string `json:"package"`
-	Video        string  `json:"video"`
-	Source       string  `json:"source"`
-	StartSeconds float64 `json:"startSeconds"`
-	EndSeconds   float64 `json:"endSeconds"`
-	Seconds      float64 `json:"seconds"`
-	Path         *string `json:"path"`
-	Request      string  `json:"request"`
+	From            string  `json:"from"`
+	MotionDirection string  `json:"motionDirection,omitempty"`
+	Package         *string `json:"package"`
+	Video           string  `json:"video"`
+	Source          string  `json:"source"`
+	StartSeconds    float64 `json:"startSeconds"`
+	EndSeconds      float64 `json:"endSeconds"`
+	Seconds         float64 `json:"seconds"`
+	Path            *string `json:"path"`
+	Request         string  `json:"request"`
 	// Looks — герои, чей облик в правке держит сохранённый образ (код и имя), в порядке окна.
 	Looks []EditLook `json:"looks"`
 }
@@ -384,7 +386,7 @@ func readEdit(dir string, parsed any) (*Edit, error) {
 	}
 	text := func(key string) string { return dynvalue.ToString(dynvalue.Coalesce(dynvalue.Get(record, key), "")) }
 	edit := &Edit{
-		From: text("from"), Video: text("video"), Source: text("source"), Request: text("request"),
+		From: text("from"), MotionDirection: text("motion_direction"), Video: text("video"), Source: text("source"), Request: text("request"),
 		StartSeconds: dynvalue.ToNumber(dynvalue.Get(record, "start_seconds")), EndSeconds: dynvalue.ToNumber(dynvalue.Get(record, "end_seconds")),
 		Seconds: dynvalue.ToNumber(dynvalue.Get(record, "seconds")),
 	}

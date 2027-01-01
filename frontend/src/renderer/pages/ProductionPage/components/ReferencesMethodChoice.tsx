@@ -10,7 +10,7 @@ import { productionTexts } from '@shared/texts/production';
 
 const texts = productionTexts.referencesMethod;
 
-export type AttemptMethod = ProductionAttemptMethod;
+export type AttemptMethod = ProductionAttemptMethod | 'videoGuide';
 
 export function ReferencesMethodChoice({
   view,
@@ -28,7 +28,7 @@ export function ReferencesMethodChoice({
   const option = (value: AttemptMethod, label: string, hint: string): ReactElement => (
     <FormControlLabel
       value={value}
-      disabled={disabled || (value === 'sheet' && !view.sheetAvailable)}
+      disabled={disabled || (value === 'sheet' && !view.sheetAvailable) || (value === 'videoGuide' && !view.externalEditAvailable)}
       control={<Radio size="small" />}
       label={
         <span>
@@ -49,6 +49,9 @@ export function ReferencesMethodChoice({
         {option('keyframes', texts.keyframes, texts.keyframesHint)}
         {view.sheetAvailable || view.sheetReason ? option('sheet', sheet.method, sheetHint) : null}
         {view.referencesAvailable ? option('references', texts.references, texts.referencesHint) : null}
+        {view.externalEditAvailable || view.externalEditUnavailableReason
+          ? option('videoGuide', texts.videoGuide, view.externalEditUnavailableReason || texts.videoGuideHint)
+          : null}
       </RadioGroup>
     </FormControl>
   );

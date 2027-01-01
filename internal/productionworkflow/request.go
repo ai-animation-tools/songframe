@@ -281,9 +281,23 @@ func requestDraft(c *Context, paid providers.Paid, settings *dynvalue.Object, ca
 	if err != nil {
 		return providers.PaidInput{}, err
 	}
-	draft, found := lookModelDraft(c, paid, input, ordered, candidate, change, looksSupported)
-	if !found {
-		draft, err = providers.SelectPaidRequest(paid, input, ordered, candidate)
+	var draft providers.PaidInput
+	if c.ShootingModel != "" && change == nil {
+		// Выбор режиссёра не заменяется эвристикой поиска модели с образами. Если
+		// модель принимает образы, но мест меньше, общий селектор объяснит её отказ.
+		lookCount := len(savedlooks.Codes(input.Prompt))
+		draft, err = providers.SelectCheckedPaidRequest(paid, input, ordered, func(item mediaapi.Model) (*dynvalue.Object, error) {
+			if limit := looksLimit(item.Appearance, looksSupported); limit > 0 && lookCount > limit {
+				return nil, errors.New(textLooksOverLimit(item.ID, limit, lookCount))
+			}
+			return candidate(item), nil
+		})
+	} else {
+		var found bool
+		draft, found = lookModelDraft(c, paid, input, ordered, candidate, change, looksSupported)
+		if !found {
+			draft, err = providers.SelectPaidRequest(paid, input, ordered, candidate)
+		}
 	}
 	// В «Изменить» доступность уже объяснена для каждой модели. При первой сборке
 	// вопроса ещё нет, и все причины автор видит только в сообщении об отказе.
@@ -336,7 +350,16 @@ func requestInputs(c *Context, rules *mediaapi.VideoRules, lipSync bool) ([]prov
 		return referenceInputs(c, rules.References)
 	}
 	if c.EditMethod {
-		return editInputs(c, rules.Edit)
+		if editMotionDirection(c) != "" {
+			if rules.Motion == nil {
+				return nil, errors.New(textExternalMotionUnavailable)
+			}
+			return editInputs(c, rules.Motion.VideoSlot, func(int) string { return rules.Motion.ImageSlot })
+		}
+		if rules.Edit == nil {
+			return nil, errors.New(textEditUnavailable)
+		}
+		return editInputs(c, rules.Edit.VideoSlot, rules.Edit.ImageSlot)
 	}
 	paths := []string{}
 	for _, frame := range keyframes(c.Workflow) {
@@ -427,6 +450,7 @@ func requestSelection(c *Context, paid providers.Paid, settings *dynvalue.Object
 	}
 	rules := paid.Rules.Video
 	command, models := rules.Command, rules.Models
+	defaults := rules.Defaults
 	preferred := ""
 	if model, isString := settings.Value("model").(string); isString {
 		preferred = dynvalue.Trim(model)
@@ -441,21 +465,44 @@ func requestSelection(c *Context, paid providers.Paid, settings *dynvalue.Object
 		// Модель проекта выбрана для запроса по опорам; по референсам автоматическая сборка берёт
 		// только модели режима, остальные модели команды — выбор пользователя в «Изменить».
 		command, models, preferred = rules.References.Command, rules.References.Models, ""
+		defaults = rules.References.Defaults
 		if prompt, err = referencePrompt(c, rules.References, prompt); err != nil {
 			return providers.PaidInput{}, caps, nil, err
 		}
 	}
-	if c.EditMethod {
-		// Правку делает модель режима правки; модель проекта выбрана для запроса по опорам.
-		if rules.Edit == nil {
-			return providers.PaidInput{}, caps, nil, errors.New(textEditUnavailable)
+	motionDirection := editMotionDirection(c)
+	directionValue := ""
+	if motionDirection != "" {
+		motion := rules.Motion
+		command, models, preferred = motion.Command, motion.Models, ""
+		if err := checkEditMarks(c, prompt); err != nil {
+			return providers.PaidInput{}, caps, nil, err
 		}
+		switch motionDirection {
+		case motionFromVideo:
+			directionValue = motion.VideoDirection
+		case motionFromImage:
+			directionValue = motion.ImageDirection
+		default:
+			return providers.PaidInput{}, caps, nil, errors.New(textExternalMotionDirection)
+		}
+	} else if c.EditMethod {
+		// Правку делает модель режима правки; модель проекта выбрана для запроса по опорам.
 		command, models, preferred = rules.Edit.Command, rules.Edit.Models, ""
+		defaults = rules.Edit.Defaults
 		if prompt, err = editPrompt(c, rules.Edit, prompt); err != nil {
 			return providers.PaidInput{}, caps, nil, err
 		}
 	}
+	if c.ShootingModel != "" {
+		preferred = c.ShootingModel
+	}
 	if change != nil {
+		for name := range change.Parameters {
+			if lockedExternalEditParameter(c, rules, name) {
+				return providers.PaidInput{}, caps, nil, errors.New("Ориентацию героя выбирают вместе с участком видео-эталона. Запрос по эталону отправляется с выключенным звуком.")
+			}
+		}
 		preferred = dynvalue.Trim(change.Model)
 		if change.Resolution != "" {
 			if preferred != rules.DraftModel || command != rules.Command || (change.Resolution != "480p" && change.Resolution != "1080p") {
@@ -480,11 +527,7 @@ func requestSelection(c *Context, paid providers.Paid, settings *dynvalue.Object
 		ordered.Models = append(ordered.Models, item)
 	}
 	slices.SortStableFunc(ordered.Models, func(a, b mediaapi.Model) int { return modelRank(models, a.ID) - modelRank(models, b.ID) })
-	constraint := &providers.DurationConstraint{WindowSeconds: c.Window, Rule: dynvalue.ToString(c.DurationRule)}
-	if provider, ok := videoProvider(c.Settings); ok && dynvalue.Truthy(c.Scene.Value("lipsync")) && provider.LipSync != nil {
-		minimum := provider.LipSync.Min
-		constraint.MinSeconds = &minimum
-	}
+	constraint := videoDurationConstraint(c)
 	required := dynvalue.NewObject()
 	required.Set("resolution", settings.Value("resolution"))
 	options, _ := settings.Value("options").(*dynvalue.Object)
@@ -500,7 +543,11 @@ func requestSelection(c *Context, paid providers.Paid, settings *dynvalue.Object
 		// Пропорции и длину правки задаёт исходник: настройка пропорций проекта и правило
 		// длительности окна к ней не относятся, длительность — длина исходника.
 		constraint = nil
-		requestSeconds = editDuration(editSeconds(c), rules.Edit)
+		if motionDirection != "" {
+			required.Set(rules.Motion.DirectionParameter, directionValue)
+		} else {
+			requestSeconds = editDuration(editSeconds(c), rules.Edit)
+		}
 	} else {
 		required.Set("aspect_ratio", settings.Value("aspect_ratio"))
 	}
@@ -512,14 +559,17 @@ func requestSelection(c *Context, paid providers.Paid, settings *dynvalue.Object
 		input.Sheet, _ = c.workflowValue("sheet").(*dynvalue.Object)
 	}
 	return input, ordered, func(item mediaapi.Model) *dynvalue.Object {
-		defaults := rules.Defaults
-		if c.ReferencesMethod {
-			defaults = rules.References.Defaults
+		var parameters *dynvalue.Object
+		if motionDirection != "" {
+			parameters = motionRequestParameters(paid.Rules, item, settings, input, directionValue)
+		} else {
+			parameters = videoParameters(paid.Rules, defaults, item, settings, requestSeconds, input)
 		}
-		if c.EditMethod {
-			defaults = rules.Edit.Defaults
+		for _, sound := range externalEditSoundParameters(c, rules) {
+			if name := providers.ArgumentName(modelArguments(item), sound); name != "" {
+				parameters.Set(name, false)
+			}
 		}
-		parameters := videoParameters(paid.Rules, defaults, item, settings, requestSeconds, input)
 		if change != nil {
 			for name, value := range change.Parameters {
 				parameters.Set(name, fromJSON(value))
@@ -527,6 +577,26 @@ func requestSelection(c *Context, paid providers.Paid, settings *dynvalue.Object
 		}
 		return parameters
 	}, nil
+}
+
+func externalEditSoundParameters(c *Context, rules *mediaapi.VideoRules) []string {
+	if !isExternalEdit(c) {
+		return nil
+	}
+	if editMotionDirection(c) != "" {
+		return rules.Motion.SoundParameters
+	}
+	return rules.Edit.SoundParameters
+}
+
+func lockedExternalEditParameter(c *Context, rules *mediaapi.VideoRules, name string) bool {
+	plain := providers.PlainParameterName(name)
+	if editMotionDirection(c) != "" && plain == providers.PlainParameterName(rules.Motion.DirectionParameter) {
+		return true
+	}
+	return slices.ContainsFunc(externalEditSoundParameters(c, rules), func(sound string) bool {
+		return plain == providers.PlainParameterName(sound)
+	})
 }
 
 // modelRank — место модели в списке адаптера; модели вне списка — после него.
@@ -544,7 +614,9 @@ func modelRank(models []string, id string) int {
 func videoParameters(rules mediaapi.RequestRules, defaults []mediaapi.ParameterDefault, item mediaapi.Model, settings *dynvalue.Object, requestSeconds any, input providers.PaidInput) *dynvalue.Object {
 	arguments := modelArguments(item)
 	parameters := dynvalue.NewObject()
-	parameters.Set("duration", requestSeconds)
+	if requestSeconds != dynvalue.Undefined {
+		parameters.Set("duration", requestSeconds)
+	}
 	// Для листа инструкция требует явно задать пропорции полотна.
 	frame := input.Sheet == nil && rules.FrameDefined != nil && slices.ContainsFunc(input.Inputs, func(entry providers.PaidInputItem) bool { return rules.FrameDefined.Slots.MatchString(entry.Slot) })
 	for _, setting := range []string{"resolution", "aspect_ratio"} {
@@ -623,6 +695,9 @@ func (w *Workflow) RequestOptions(ctx context.Context, project, shot, packageDir
 		}
 		model := RequestModel{ID: item.ID, Parameters: []RequestParameter{}}
 		for _, choice := range providers.Choices(rules, mediaproviders.Video, item.Arguments) {
+			if lockedExternalEditParameter(c, rules.Video, choice.Name) {
+				continue
+			}
 			model.Parameters = append(model.Parameters, RequestParameter{Name: choice.Name, Values: choice.Values})
 		}
 		// Пригодность — той же проверкой, что у сборки запроса этой моделью, без записи и сети.
@@ -660,7 +735,7 @@ func (w *Workflow) RequestOptions(ctx context.Context, project, shot, packageDir
 			result.Resolution, _ = parameters.Value("resolution").(string)
 		}
 		for _, name := range parameters.Keys() {
-			if !providers.FixedParameter(rules, mediaproviders.Video, name) {
+			if !providers.FixedParameter(rules, mediaproviders.Video, name) && !lockedExternalEditParameter(c, rules.Video, name) {
 				result.Parameters[name] = dynvalue.Raw(parameters.Value(name))
 			}
 		}

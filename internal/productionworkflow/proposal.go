@@ -21,6 +21,8 @@ import (
 // подготовке и читаются из неё при обновлении статуса и Apply.
 type Rules struct {
 	Sheet *production.Sheet
+	// ShootingModel — выбор для описываемой попытки до её создания.
+	ShootingModel string
 	// Project — реальный путь проекта. В файл записи не пишется: Store подставляет его при чтении
 	// по месту записи, поэтому запись не зависит от того, где лежит папка проекта.
 	Project string
@@ -107,6 +109,9 @@ func (r Rules) Tree() *dynvalue.Object {
 		tree.Set("maxReferences", float64(r.MaxReferences))
 		tree.Set("referenceEntities", stringsArray(r.ReferenceEntities))
 	}
+	if r.ShootingModel != "" {
+		tree.Set("shootingModel", r.ShootingModel)
+	}
 	return tree
 }
 
@@ -118,6 +123,7 @@ func RulesFromTree(value any) Rules {
 		FramePrompts: dynvalue.Get(value, "framePrompts"), AllowedPaths: []string{},
 	}
 	rules.Project, _ = dynvalue.Get(value, "project").(string)
+	rules.ShootingModel, _ = dynvalue.Get(value, "shootingModel").(string)
 	rules.Manual = dynvalue.Get(value, "manualGeneration") == true
 	rules.Static = dynvalue.Get(value, "staticShot") == true
 	rules.Sheet = production.ReadSheet("", dynvalue.Get(value, "sheet"))

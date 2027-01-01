@@ -1,5 +1,5 @@
 // Package productionworkflow ведёт попытку плана до запроса генерации: способ попытки (по опорам,
-// по листу, по референсам, правка готового видео, своё видео, ручная генерация), предложения агента для
+// по листу, по референсам, по видео-эталону, правка готового видео, своё видео, ручная генерация), предложения агента для
 // описания, опор, видеопромпта и запроса, свои тексты и опоры пользователя, снимок композиции и
 // сохранённые образы героев. Ответ агента проект не меняет: предложение применяет отдельный Apply.
 //
@@ -247,6 +247,9 @@ type View struct {
 	// речевой, не из опор и не производный. Есть ли что править (результат попытки, принятый
 	// комплект), интерфейс знает сам; почему нельзя сейчас — Reasons.Edit.
 	EditAvailable bool `json:"editAvailable,omitempty"`
+	// Внешний эталон доступен без полученного результата и принятого комплекта.
+	ExternalEditAvailable         bool   `json:"externalEditAvailable,omitempty"`
+	ExternalEditUnavailableReason string `json:"externalEditUnavailableReason,omitempty"`
 	// StaticShot — план из опор (Context.StaticShot): опор от одной (K01 и необязательные
 	// состояния), предел провайдера видео к выбору их числа не относится.
 	StaticShot bool `json:"staticShot,omitempty"`
@@ -414,6 +417,17 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 		view.Problems = append(slices.Clone(c.Problems), c.OriginProblems...)
 	}
 	view.ReferencesAvailable = w.referencesReason(c) == ""
+	if w.externalEditModes(c) != nil {
+		view.ExternalEditUnavailableReason = externalEditPlanReason(c)
+		if view.ExternalEditUnavailableReason == "" {
+			reason := prepareReason(derived, busy, false, scenarioApproved, c.Problems)
+			if stored.active() && !busy {
+				reason = textResolveProposalFirst
+			}
+			view.ExternalEditAvailable = reason == ""
+			view.ExternalEditUnavailableReason = reason
+		}
+	}
 	if media, reason := w.sheetMedia(c); media != nil {
 		view.SheetAvailable = true
 		view.SheetModel, view.SheetReason = sheetAvailability(media, c.Project)
@@ -755,6 +769,8 @@ type StartInput struct {
 	// "keyframes" или "" — по опорам. У остальных запусков способ — способ попытки, другой выбор
 	// отклоняется.
 	Method string `json:"method,omitempty"`
+	// ShootingModel — предпочтение модели для новой попытки, выбранное перед подготовкой.
+	ShootingModel string `json:"shootingModel,omitempty"`
 	// Looks — коды героев с сохранёнными образами, выбранных пользователем перед описанием, когда
 	// образов больше, чем примет модель; nil — не выбирал (при доработке описания действует выбор
 	// попытки).
@@ -854,6 +870,14 @@ func (w *Workflow) prepare(input StartInput) (*preparedStart, error) {
 		}
 		prepared.target = c.PackageDir
 	}
+	if !isOptionalText(input.ShootingModel) {
+		return nil, errors.New(textShootingModelInvalid)
+	}
+	if prepared.newPackage {
+		c.ShootingModel = dynvalue.Trim(input.ShootingModel)
+	} else if dynvalue.Trim(input.ShootingModel) != "" {
+		return nil, errors.New(textShootingModelNewAttempt)
+	}
 	if c.StaticShot && prepared.stage == "prompt" {
 		return nil, errors.New(textStaticNoVideoStage)
 	}
@@ -868,6 +892,10 @@ func (w *Workflow) prepare(input StartInput) (*preparedStart, error) {
 	}
 	if err = w.methodChoice(c, input); err != nil {
 		return nil, err
+	}
+	if c.ShootingModel != "" && prepared.newPackage && (c.StaticShot || c.SingleFrame ||
+		(c.Manual && c.workflowValue("generation_method") != "manual")) {
+		return nil, errors.New(textShootingModelUnavailable)
 	}
 	if c.EditMethod {
 		c.Manual = false
@@ -1069,15 +1097,13 @@ func (w *Workflow) continuedStage(c *Context, input StartInput) (string, error) 
 	return stage, nil
 }
 
-// launch — асинхронная часть start: врезки, каталог, промпт, повторная сверка входов, запуск
-// задания и запись предложения. Вызывается без мьютекса; запись предложения — под ним.
-func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *preparedStart) error {
-	c, stage := prepared.context, prepared.stage
+// continuityBriefs — состояние сущностей до и после плана для задания агента.
+func (w *Workflow) continuityBriefs(ctx context.Context, c *Context) (*dynvalue.Object, error) {
 	briefs := dynvalue.NewObject()
 	for _, phase := range []string{"before", "after"} {
-		result, err := w.options.Run(ctx, c.Project, "continuity_brief", []string{input.Shot, "--phase", phase, "--json"})
+		result, err := w.options.Run(ctx, c.Project, "continuity_brief", []string{c.Shot, "--phase", phase, "--json"})
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if result.Code == nil || *result.Code != 0 {
 			details := result.Stderr
@@ -1087,13 +1113,24 @@ func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *prepa
 			if details = dynvalue.Trim(details); details == "" {
 				details = textContinuityFailed
 			}
-			return errors.New(details)
+			return nil, errors.New(details)
 		}
 		brief, err := dynvalue.Parse([]byte(result.Stdout))
 		if err != nil {
-			return err
+			return nil, err
 		}
 		briefs.Set(phase, brief)
+	}
+	return briefs, nil
+}
+
+// launch — асинхронная часть start: врезки, каталог, промпт, повторная сверка входов, запуск
+// задания и запись предложения. Вызывается без мьютекса; запись предложения — под ним.
+func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *preparedStart) error {
+	c, stage := prepared.context, prepared.stage
+	briefs, err := w.continuityBriefs(ctx, c)
+	if err != nil {
+		return err
 	}
 	reports, capabilitiesProblem := w.capabilities(ctx, c)
 	title := ""
@@ -1117,7 +1154,7 @@ func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *prepa
 	rules := c.RulesFor(stage)
 	rules.Keyframes = prepared.keyframes
 	if c.ReferencesMethod {
-		rules.MaxReferences = referenceLimit(w.referenceRules(c), reports)
+		rules.MaxReferences = referenceLimit(w.referenceRules(c), reports, c.ShootingModel)
 	}
 	looks, err := w.lookHeroes(ctx, c, stage, input.Looks, input.Action != "prepare")
 	if err != nil {
@@ -1135,7 +1172,7 @@ func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *prepa
 	if err != nil {
 		return err
 	}
-	prompt := agentPrompt(stage, c.Settings.Value("provider"), dynvalue.Get(dynvalue.Get(generation, "image"), "provider"), c.method())
+	prompt := agentPrompt(stage, c.Settings.Value("provider"), dynvalue.Get(dynvalue.Get(generation, "image"), "provider"), c)
 	if prepared.hashes.Value(descriptionGeometryPrefix+c.Shot) != dynvalue.Undefined {
 		prompt += descriptionGeometryInstruction
 	}
@@ -1311,9 +1348,16 @@ func (w *Workflow) capabilitiesView(ctx context.Context, c *Context, local bool)
 		draft = []string{adapter.Rules.Video.References.Command}
 	}
 	// Попытке правки — только режим правки и его модели, по той же причине.
-	if c.EditMethod && adapter.Rules.Video != nil && adapter.Rules.Video.Edit != nil {
-		modeModels = adapter.Rules.Video.Edit.Models
-		draft = []string{adapter.Rules.Video.Edit.Command}
+	if c.EditMethod && adapter.Rules.Video != nil {
+		if editMotionDirection(c) != "" {
+			if motion := adapter.Rules.Video.Motion; motion != nil {
+				modeModels = motion.Models
+				draft = []string{motion.Command}
+			}
+		} else if edit := adapter.Rules.Video.Edit; edit != nil {
+			modeModels = edit.Models
+			draft = []string{edit.Command}
+		}
 	}
 	visible := func(command string) bool { return draft == nil || slices.Contains(draft, command) }
 	var catalog providers.Catalog

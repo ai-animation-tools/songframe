@@ -706,7 +706,13 @@ func hasEditInput(spec *toolrt.Dict) bool {
 	adapter, _ := mediaadapters.Get(spec.Value("provider"))
 	if provider, ok := adapter.(mediaapi.RulesProvider); ok {
 		video := provider.RequestRules().Video
-		return video != nil && video.Edit != nil && spec.Value("command") == video.Edit.Command && dict(inputs[0]).Value("slot") == video.Edit.VideoSlot
+		if video == nil {
+			return false
+		}
+		// Оба способа хранят участок первым входом, но используют разные команды и слоты.
+		command, slot := spec.Value("command"), dict(inputs[0]).Value("slot")
+		return (video.Edit != nil && command == video.Edit.Command && slot == video.Edit.VideoSlot) ||
+			(video.Motion != nil && command == video.Motion.Command && slot == video.Motion.VideoSlot)
 	}
 	return true
 }

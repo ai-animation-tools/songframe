@@ -71,6 +71,9 @@ func TestEditRules(t *testing.T) {
 	if rules.MinSeconds != 3 || rules.MaxSeconds != 10 || rules.MaxInputs != 4 {
 		t.Fatalf("пределы: %v–%v с, %d", rules.MinSeconds, rules.MaxSeconds, rules.MaxInputs)
 	}
+	if !rules.SDROnly || rules.MinFPS != 24 || rules.MaxFPS != 60 || rules.MaxBytes != 200_000_000 {
+		t.Fatalf("пределы внешнего видео: SDR=%t, %v–%v кадр/с, %d байт", rules.SDROnly, rules.MinFPS, rules.MaxFPS, rules.MaxBytes)
+	}
 	values := map[string]any{}
 	for _, preference := range rules.Defaults {
 		values[preference.Name] = preference.Values

@@ -136,7 +136,7 @@ func (f *fakeAgents) last(t *testing.T) *agents.Job {
 }
 
 // testRules — тестовый провайдер с правилами запроса адаптера kling без FrameDefined и режимов
-// по референсам и правки, на которых записан эталон; режимы проверяют свои тесты.
+// по референсам, правки и переноса движения; режимы проверяют свои тесты.
 type testRules struct{ *mediatest.Service }
 
 func (testRules) RequestRules() mediaapi.RequestRules {
@@ -144,6 +144,7 @@ func (testRules) RequestRules() mediaapi.RequestRules {
 	rules.FrameDefined = nil
 	rules.Video.References = nil
 	rules.Video.Edit = nil
+	rules.Video.Motion = nil
 	return rules
 }
 

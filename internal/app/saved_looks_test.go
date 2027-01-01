@@ -232,7 +232,7 @@ func TestSavedLooksUnsupported(t *testing.T) {
 			}
 			checkEffects("View")
 		}
-		shot, err := looks.Shot(ctx, project, "M01", "references")
+		shot, err := looks.Shot(ctx, project, "M01", "references", "")
 		if err != nil || !reflect.DeepEqual(shot, ShotLooksView{Kinds: []string{}, Heroes: []ShotLook{}}) {
 			t.Fatalf("Shot: %+v %v", shot, err)
 		}
@@ -284,7 +284,7 @@ func TestSavedLooksUnsupported(t *testing.T) {
 // unexpectedLookModel замечает лишний подбор модели даже при пустом ответе Shot.
 type unexpectedLookModel struct{ t *testing.T }
 
-func (m unexpectedLookModel) ExpectedLookModel(context.Context, string, string) (productionworkflow.LookModel, error) {
+func (m unexpectedLookModel) ExpectedLookModelForChoice(context.Context, string, string, string) (productionworkflow.LookModel, error) {
 	m.t.Error("запрошена модель плана без поддержки образов")
 	return productionworkflow.LookModel{}, nil
 }
@@ -342,8 +342,8 @@ func TestSavedLooksShot(t *testing.T) {
 	if _, err := looks.Bind(ctx, project, "boat", "look-9", false); err != nil {
 		t.Fatal(err)
 	}
-	view, err := looks.Shot(ctx, project, "M01", "")
-	if err != nil || !view.Supported || view.Error != "" || view.Model != "test-cheap" || view.Limit != 3 || len(view.Kinds) != 1 {
+	view, err := looks.Shot(ctx, project, "M01", "", "chosen")
+	if err != nil || !view.Supported || view.Error != "" || view.Model != "chosen" || view.Limit != 3 || len(view.Kinds) != 1 {
 		t.Fatalf("вид %+v %v", view, err)
 	}
 	want := []ShotLook{{Code: "boat", Name: "Лодка", Kind: "vehicle", Status: savedlooks.StatusReady, Look: "look-9", LookName: "Лодка"}, {Code: "pier", Name: "Причал", Kind: "location", Status: savedlooks.StatusNone}}
@@ -351,7 +351,7 @@ func TestSavedLooksShot(t *testing.T) {
 		t.Fatalf("герои %+v", view.Heroes)
 	}
 	unsupported := looksProject(t, "none")
-	if view, err := looks.Shot(ctx, unsupported, "M01", ""); err != nil || view.Supported || view.Heroes == nil || len(view.Heroes) != 0 {
+	if view, err := looks.Shot(ctx, unsupported, "M01", "", ""); err != nil || view.Supported || view.Heroes == nil || len(view.Heroes) != 0 {
 		t.Fatalf("без образов %+v %v", view, err)
 	}
 }
@@ -359,8 +359,12 @@ func TestSavedLooksShot(t *testing.T) {
 // fixedLookModel — ожидаемая модель плана без прохода производства.
 type fixedLookModel productionworkflow.LookModel
 
-func (m fixedLookModel) ExpectedLookModel(context.Context, string, string) (productionworkflow.LookModel, error) {
-	return productionworkflow.LookModel(m), nil
+func (m fixedLookModel) ExpectedLookModelForChoice(_ context.Context, _, _, choice string) (productionworkflow.LookModel, error) {
+	model := productionworkflow.LookModel(m)
+	if choice != "" {
+		model.Model = choice
+	}
+	return model, nil
 }
 
 // failedLookList следит за обращениями к провайдеру при недоступной библиотеке.

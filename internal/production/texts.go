@@ -44,7 +44,7 @@ var attemptLabels = map[string]string{
 	"submission_unknown":     "исход отправки неизвестен",
 	"submitted":              "отправлено",
 	"running":                "генерируется",
-	"watermark_free_pending": "ждём версию без логотипа",
+	"watermark_free_pending": "ждём ссылку на результат",
 	"outputs_pending":        "ждём результаты",
 	"download_pending":       "ждём скачивания",
 	"downloading":            "скачивается",

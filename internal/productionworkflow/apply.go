@@ -565,6 +565,9 @@ func (w *Workflow) applyReferences(ctx context.Context, plan *applyPlan, target 
 // утверждений описания, промпта и запроса, отпечаток постановки и этап description_review.
 func (w *Workflow) finishDescription(ctx context.Context, plan *applyPlan, target string, workflow *dynvalue.Object) error {
 	c, rules := plan.context, plan.stored.Rules()
+	if target != c.PackageDir && rules.ShootingModel != "" {
+		workflow.Set(shootingModelKey, rules.ShootingModel)
+	}
 	// Выбор героев с образами — тоже в попытке: по нему видеопромпт получает тех же героев.
 	if rules.Looks != nil {
 		workflow.Set("saved_looks", stringsArray(rules.Looks))

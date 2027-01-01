@@ -20,9 +20,12 @@ export function PackageEditView({ pkg, entityNames }: { pkg: PackageView; entity
   const [active, setActive] = useState<number | null>(null);
   const edit = pkg.edit;
   if (!edit) return null;
+  const external = edit.from === 'external';
+  const guide = productionTexts.videoGuide;
   const attemptNumber = /attempt-(\d+)$/.exec((edit.package ?? '').replaceAll('\\', '/'))?.[1];
-  const source =
-    edit.from === 'attempt'
+  const source = external
+    ? guide.source
+    : edit.from === 'attempt'
       ? texts.fromAttempt({ number: attemptNumber ? String(Number(attemptNumber)) : null })
       : edit.video === 'accepted'
         ? texts.fromKitAccepted
@@ -45,14 +48,19 @@ export function PackageEditView({ pkg, entityNames }: { pkg: PackageView; entity
   const looks = pkg.request?.savedLooks?.length ? pkg.request.savedLooks : (pkg.edit?.looks ?? []);
   return (
     <Stack spacing={1.5}>
-      <Typography variant="subtitle2">{texts.heading}</Typography>
+      <Typography variant="subtitle2">{external ? (edit.motionDirection ? guide.motion : guide.replace) : texts.heading}</Typography>
       <Typography variant="body2">{texts.from({ source })}</Typography>
       <Typography variant="body2" color="text.secondary">
         {editSegmentLabel(edit)}
       </Typography>
+      {external && edit.motionDirection ? (
+        <Typography variant="body2" color="text.secondary">
+          {guide.orientationLabel(edit.motionDirection === 'image_direction' ? guide.imageDirection : guide.motionDirection)}
+        </Typography>
+      ) : null}
       {edit.path ? (
         <Box sx={{ maxWidth: 640 }}>
-          <VideoPlayer path={edit.path} label={texts.player} />
+          <VideoPlayer path={edit.path} label={external ? guide.segment : texts.player} />
         </Box>
       ) : (
         <Typography variant="body2" color="text.secondary">
@@ -60,7 +68,7 @@ export function PackageEditView({ pkg, entityNames }: { pkg: PackageView; entity
         </Typography>
       )}
       <Box>
-        <Typography variant="subtitle2">{texts.request}</Typography>
+        <Typography variant="subtitle2">{external ? guide.instruction : texts.request}</Typography>
         <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
           {edit.request}
         </Typography>
@@ -68,7 +76,7 @@ export function PackageEditView({ pkg, entityNames }: { pkg: PackageView; entity
       {images.length ? (
         <Box>
           <Typography variant="subtitle2" gutterBottom>
-            {texts.images}
+            {external ? guide.photo : texts.images}
           </Typography>
           <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
             {images.map((image, index) => (
@@ -95,9 +103,11 @@ export function PackageEditView({ pkg, entityNames }: { pkg: PackageView; entity
           <Typography variant="body2">{looks.map((look) => look.name).join(', ')}</Typography>
         </Box>
       ) : null}
-      <Typography variant="caption" color="text.secondary">
-        {texts.marks} <HelpArticleLink article="edit-video">{texts.help}</HelpArticleLink>
-      </Typography>
+      {external ? null : (
+        <Typography variant="caption" color="text.secondary">
+          {texts.marks} <HelpArticleLink article="edit-video">{texts.help}</HelpArticleLink>
+        </Typography>
+      )}
       {active !== null ? <ImageGallery kind={texts.galleryKind} images={images} initialIndex={active} onClose={() => setActive(null)} /> : null}
     </Stack>
   );

@@ -143,8 +143,14 @@ func (s *ProductionWorkflowService) EditOptions(ctx context.Context, project, sh
 	return wire.Done(s.workflow.EditOptionsFor(ctx, project, shot, packageDir))
 }
 
-// CreateEdit — productionWorkflow.createEdit: новая попытка правки готового видео по окну
-// «Исправить деталь». Платной отправки здесь нет — она после видеопромпта и запроса; попытки
+// ExternalEditOptions — productionWorkflow.externalEditOptions: метаданные внешнего ролика
+// и доступные для него способы съёмки.
+func (s *ProductionWorkflowService) ExternalEditOptions(ctx context.Context, project, shot, path string) (productionworkflow.ExternalEditOptions, error) {
+	return wire.Done(s.workflow.ExternalEditOptionsFor(ctx, project, shot, path))
+}
+
+// CreateEdit — productionWorkflow.createEdit: новая попытка правки готового видео
+// или съёмки по внешнему ролику. Платная отправка идёт после видеопромпта и запроса; попытки
 // лежат вне Git, поэтому точка истории проекта не нужна.
 func (s *ProductionWorkflowService) CreateEdit(ctx context.Context, input productionworkflow.EditInput) (productionworkflow.View, error) {
 	return wire.Done(s.workflow.CreateEdit(ctx, input))
@@ -219,4 +225,24 @@ func (f productionFlow) Proposals(project string) map[string]Proposal {
 		result[shot] = Proposal{Value: summary.Value, Attention: summary.Attention}
 	}
 	return result
+}
+
+// ShootingChoices возвращает предварительные условия без вызова агента.
+func (s *ProductionWorkflowService) ShootingChoices(ctx context.Context, project, shot string) (productionworkflow.ShootingChoices, error) {
+	return wire.Done(s.workflow.ShootingChoices(ctx, project, shot))
+}
+
+// StartShootingAdvice проверяет доступ так же, как при подготовке описания.
+func (s *ProductionWorkflowService) StartShootingAdvice(ctx context.Context, project, shot string) (productionworkflow.ShootingAdvice, error) {
+	if s.access != nil {
+		if err := s.access.RequireAccess(ctx, &project, agents.KindAgent); err != nil {
+			return productionworkflow.ShootingAdvice{}, err
+		}
+	}
+	return wire.Done(s.workflow.StartShootingAdvice(ctx, project, shot))
+}
+
+// ShootingAdvice возвращает состояние консультации и проверенную карточку.
+func (s *ProductionWorkflowService) ShootingAdvice(ctx context.Context, project, shot, jobID string) (productionworkflow.ShootingAdvice, error) {
+	return wire.Done(s.workflow.ShootingAdvice(ctx, project, shot, jobID))
 }

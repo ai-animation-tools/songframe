@@ -15,7 +15,7 @@ export interface SavedLooksCheck {
    * looks — выбранные герои, если образов больше, чем примет модель; без выбора — undefined. references — описание
    * новой попытки «По референсам»: модель и тексты вопроса — режима по референсам.
    */
-  check(proceed: (looks?: string[]) => void, agent: boolean, references?: boolean): void;
+  check(proceed: (looks?: string[]) => void, agent: boolean, references?: boolean, shootingModel?: string): void;
   /** Идёт проверка: кнопки описания ждут её. */
   checking: boolean;
   dialog: ReactElement;
@@ -35,7 +35,7 @@ export function useSavedLooksCheck(project: string, shot: string, attempt: strin
     setPending(null);
     setChecking(false);
   }, [key]);
-  const check = (proceed: (looks?: string[]) => void, agent: boolean, references = false): void => {
+  const check = (proceed: (looks?: string[]) => void, agent: boolean, references = false, shootingModel?: string): void => {
     if (checking || pending) return;
     setChecking(true);
     const finish = (question: DescriptionLooksQuestion | null): void => {
@@ -44,7 +44,7 @@ export function useSavedLooksCheck(project: string, shot: string, attempt: strin
       if (question) setPending({ question, proceed, agent });
       else proceed();
     };
-    window.api.savedLooks.shot(project, shot, references ? 'references' : undefined).then(
+    window.api.savedLooks.shot(project, shot, references ? 'references' : undefined, shootingModel).then(
       (view) => finish(descriptionLooksQuestion(view)),
       () => finish(null)
     );

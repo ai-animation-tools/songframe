@@ -10,7 +10,7 @@ import { Alert, Box, Chip, LinearProgress, Paper, Stack, Step, StepButton, StepC
 import { DEFAULT_KEYFRAME_LIMIT, keyframeLimit, mediaProviderInfo, normalizeMediaProvider } from '@shared/media-providers';
 import type { KeyframeNoteScope, ManualVideo, PackageView, ShotProduction } from '@shared/types';
 import { ReferenceSheet } from './ReferenceSheet';
-import type { ProductionPass, ProductionWorkflowView, ProductionSheet } from '@shared/production-workflow';
+import type { ProductionAttemptMethod, ProductionPass, ProductionWorkflowView, ProductionSheet } from '@shared/production-workflow';
 import { BUSY_REASON } from '../constants';
 import { editAttempt, manualGeneration, planPath, questionStep, referencesAttempt, REQUEST_IN_FLIGHT, type PlanPath, type PlanStepKey } from '../planPath';
 import { useProductionWorkflow, type ProductionWorkflow } from '../useProductionWorkflow';
@@ -48,10 +48,10 @@ import { OwnPromptDialog } from './OwnPromptDialog';
 import { GenerationMethodChoice } from './GenerationMethodChoice';
 import { ProductionSpeechPanel, SpeechSlice } from './ProductionSpeechPanel';
 import { ProductionWorkflowPanel } from './ProductionWorkflowPanel';
-import type { AttemptMethod } from './ReferencesMethodChoice';
 import { StaticShotPanel } from './StaticShotPanel';
 import type { ShotFrameSource } from './ShotFrameDialog';
 import { useSavedLooksCheck } from '../useSavedLooksCheck';
+import type { VideoGuideSetup } from './VideoGuideDialog';
 
 /** Вопросы результата на случай, когда прежний ответ уже записан: решение доступно всегда. */
 function resultQuestion(pkg: PackageView): NonNullable<PackageView['pendingDecision']> | null {
@@ -130,6 +130,7 @@ export function ProductionPath({
   onSetKeyframeNote,
   onSpeechPrepared,
   onOwnVideo,
+  onVideoGuide,
   onReplaceVideo,
   onEditVideo
 }: {
@@ -185,6 +186,8 @@ export function ProductionPath({
   onSpeechPrepared(): Promise<void>;
   /** Открыть окно своего видео плана (новая попытка без описания, опор и промпта). */
   onOwnVideo?(): void;
+  /** Открыть окно новой попытки по видео-эталону. */
+  onVideoGuide?(setup: VideoGuideSetup): void;
   /** Заменить видео, загруженное вручную в попытку, пока результат не принят. */
   onReplaceVideo?(): void;
   /** Открыть окно «Исправить деталь»: packageDir — попытка с результатом, пустая строка — принятый комплект плана. */
@@ -214,7 +217,7 @@ export function ProductionPath({
   // Своё описание: черновик открытого редактора; null — редактор закрыт.
   const [ownDescription, setOwnDescription] = useState<OwnDescriptionDraft | null>(null);
   // Способ новой попытки, которую создаст своё описание; у описания существующей попытки способ уже задан.
-  const [ownMethod, setOwnMethod] = useState<AttemptMethod | undefined>(undefined);
+  const [ownSetup, setOwnSetup] = useState<{ method?: ProductionAttemptMethod; shootingModel?: string }>({});
   // Свой видеопромпт: текст открытого редактора; null — редактор закрыт.
   const [ownPrompt, setOwnPrompt] = useState<string | null>(null);
   const [ownError, setOwnError] = useState<string | null>(null);
@@ -222,8 +225,8 @@ export function ProductionPath({
   // План из опор видео не генерирует, ручная генерация получает текст без меток: им вопрос не задаётся.
   const looksCheck = useSavedLooksCheck(project, shot.id, pkg?.dir ?? '');
   const looksApply = !(view?.staticShot ?? shot.staticShot) && !view?.manual;
-  const beforeDescription = (proceed: (looks?: string[]) => void, agent: boolean, references = false): void =>
-    looksApply ? looksCheck.check(proceed, agent, references) : proceed();
+  const beforeDescription = (proceed: (looks?: string[]) => void, agent: boolean, references = false, shootingModel?: string): void =>
+    looksApply ? looksCheck.check(proceed, agent, references, shootingModel) : proceed();
   // Видеопромпт с переводом: переключатель «Оригинал / Перевод» только для чтения, утверждается и уходит
   // в запрос оригинал. Перевод к отправке бывает лишь у попытки, утверждённой так раньше: его отмечает Chip.
   const variants = pkg?.prompt?.variants;
@@ -257,10 +260,10 @@ export function ProductionPath({
    * Редактор своего описания: текущее описание и план опор (или картинки запроса) попытки либо пустой черновик новой
    * попытки выбранного способа.
    */
-  const openOwnDescription = (method?: AttemptMethod, sheet?: ProductionSheet): void => {
+  const openOwnDescription = (method?: ProductionAttemptMethod, sheet?: ProductionSheet, shootingModel?: string): void => {
     setOwnError(null);
     const references = pkg ? byReferences : method === 'references';
-    setOwnMethod(pkg ? undefined : method);
+    setOwnSetup(pkg ? {} : { method, ...(shootingModel ? { shootingModel } : {}) });
     setOwnDescription(
       initialDraft({
         description: pkg?.description,
@@ -277,13 +280,13 @@ export function ProductionPath({
   // Сохранение сразу принимает описание: автор своего текста — сам пользователь.
   const saveOwnDescription = async (draft: OwnDescriptionDraft): Promise<void> => {
     setOwnError(null);
-    const saved = await workflow.saveOwn({ ...ownText(draft), method: ownMethod, approve: true });
+    const saved = await workflow.saveOwn({ ...ownText(draft), ...ownSetup, approve: true });
     if (saved) setOwnDescription(null);
   };
   const openOwnPrompt = (): void => {
     setOwnError(null);
     // Свой промпт заменяет оригинал: редактор начинается с него, даже если к отправке выбран перевод.
-    setOwnPrompt(pkg?.prompt?.variants?.original ?? pkg?.prompt?.text ?? '');
+    setOwnPrompt(pkg?.prompt?.variants?.original ?? pkg?.prompt?.text ?? (pkg?.edit?.from === 'external' ? pkg.edit.request : ''));
   };
   // Свой промпт тоже утверждается сразу; запрос после него готовится заново.
   const saveOwnPrompt = async (prompt: string): Promise<void> => {
@@ -352,6 +355,8 @@ export function ProductionPath({
   const byReferences = referencesAttempt(pkg);
   const bySheet = pkg?.generationMethod === 'sheet';
   const byEdit = editAttempt(pkg);
+  const byVideoGuide = pkg?.edit?.from === 'external';
+  const guideMotion = byVideoGuide && !!pkg.edit?.motionDirection;
   const methodShown = !!pkg && !!view && !view.singleFrame && !projectManual && !view.paid && !pkg.request && !byReferences && !bySheet && !byEdit;
   // Имена сущностей кастинга для подписей референсов; пока кастинг не прочитан или без сущности — её код.
   const [entityNames, setEntityNames] = useState<Record<string, string>>({});
@@ -369,7 +374,7 @@ export function ProductionPath({
   }, [project, hasReferences]);
   // Метки входов видеопромпта: исходное видео правки [#V01] и картинки [#R01]…; героев предлагает окно само.
   const inputMarks = [
-    ...(byEdit
+    ...(byEdit && !guideMotion
       ? [
           {
             mark: '[#V01]',
@@ -378,12 +383,16 @@ export function ProductionPath({
           }
         ]
       : []),
-    ...(byEdit || byReferences
+    ...((byEdit && !guideMotion) || byReferences
       ? (pkg?.references ?? []).map((reference) => ({
           mark: `[#${reference.id}]`,
           label: productionTexts.ownPromptDialog.marks.picture({
             id: reference.id,
-            name: byEdit && !reference.entity ? productionTexts.editVideo.inputs.picture : referenceName(reference, entityNames)
+            name: byVideoGuide
+              ? productionTexts.videoGuide.photo
+              : byEdit && !reference.entity
+                ? productionTexts.editVideo.inputs.picture
+                : referenceName(reference, entityNames)
           }),
           hint: productionTexts.ownPromptDialog.marks.pictureHint({ id: reference.id })
         }))
@@ -437,8 +446,10 @@ export function ProductionPath({
       onReviseProposal={reviseProposal}
       onWriteOwn={
         !pkg
-          ? (method, sheet) =>
-              method === 'sheet' ? openOwnDescription(method, sheet) : beforeDescription(() => openOwnDescription(method), false, method === 'references')
+          ? (method, sheet, shootingModel) =>
+              method === 'sheet'
+                ? openOwnDescription(method, sheet, shootingModel)
+                : beforeDescription(() => openOwnDescription(method, undefined, shootingModel), false, method === 'references', shootingModel)
           : view?.nextStage === 'prompt' && !promptEditable
             ? openOwnPrompt
             : undefined
@@ -453,9 +464,10 @@ export function ProductionPath({
       }
       defaultMethod={defaultMethod}
       onMethodChange={(method) => setSheetSelected(method === 'sheet')}
-      onBeforePrepare={(proceed, references) => beforeDescription(proceed, true, references)}
+      onBeforePrepare={(proceed, references, shootingModel) => beforeDescription(proceed, true, references, shootingModel)}
       descriptionReason={looksCheck.checking ? savedLooksTexts.beforeChecking : null}
       onOwnVideo={!pkg ? onOwnVideo : undefined}
+      onVideoGuide={!pkg ? onVideoGuide : undefined}
       parts={{ current: step === path.current, job: step === jobStep, revise: step === reviseStep, error: step === errorStep }}
       onLaunch={() => setLaunchStep(step)}
     />
@@ -889,6 +901,7 @@ export function ProductionPath({
           initial={ownPrompt}
           limit={view?.promptMaxChars}
           inputMarks={inputMarks}
+          videoGuide={byVideoGuide}
           sheet={pkg?.sheet}
           looksMethod={byEdit ? 'edit' : undefined}
           busy={workflow.busy}

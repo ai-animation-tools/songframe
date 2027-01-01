@@ -365,6 +365,7 @@ func proposalInputContext(original *Context, stored *Stored) *Context {
 	c.ReferencesMethod = stored.Rules().References
 	if stored.Stage() == "description" {
 		c.EditMethod = false
+		c.ShootingModel = stored.Rules().ShootingModel
 	}
 	if c.SheetMethod || c.ReferencesMethod || c.EditMethod {
 		c.Manual = false

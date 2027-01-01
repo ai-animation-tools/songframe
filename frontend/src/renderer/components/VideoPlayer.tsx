@@ -16,13 +16,15 @@ export function VideoPlayer({
   videoRef,
   version,
   label,
-  actions
+  actions,
+  onError
 }: {
   path: string;
   videoRef?: Ref<HTMLVideoElement>;
   version?: string;
   label?: string;
   actions?: ReactNode;
+  onError?(): void;
 }): ReactElement {
   const element = useRef<HTMLVideoElement | null>(null);
   const fullscreen = useVideoFullscreen(() => element.current, label);
@@ -37,6 +39,7 @@ export function VideoPlayer({
         controls
         preload="metadata"
         aria-label={label}
+        onError={onError}
         src={version ? `${window.api.shell.fileUrl(path)}?v=${encodeURIComponent(version)}` : window.api.shell.fileUrl(path)}
         style={{ width: '100%', display: 'block', borderRadius: 8, background: '#000' }}
       />

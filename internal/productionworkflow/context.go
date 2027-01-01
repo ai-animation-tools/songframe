@@ -106,6 +106,9 @@ type Context struct {
 	// EditMethod — попытка правки готового видео (workflow generation_method edit): описания и опор
 	// нет, их место занимают исходник правки и картинки (edit.go).
 	EditMethod bool
+	// ShootingModel — выбранная режиссёром модель одной попытки. Пустое значение
+	// оставляет прежние приоритеты подбора для способа съёмки.
+	ShootingModel string
 	// SingleFrame — речевой план у провайдера без липсинка: видео всегда создаётся вручную по
 	// одной опоре K01, срезу речи и видеопромпту; число опор не выбирается.
 	SingleFrame bool
@@ -218,6 +221,13 @@ func ReadContext(path, shot, requested string) (*Context, error) {
 		}
 		context.ReferencesMethod = workflow.Value("generation_method") == methodReferences
 		context.EditMethod = workflow.Value("generation_method") == methodEdit
+		if value, ok := workflow.Get(shootingModelKey); ok {
+			model, valid := value.(string)
+			if !valid || !isText(model) {
+				return nil, errors.New(textShootingModelInvalid)
+			}
+			context.ShootingModel = model
+		}
 	}
 	// Тот же отпечаток, что пишет shot_workflow init: пакет, подготовленный по прежней постановке,
 	// дальше не продолжается молча.
@@ -749,6 +759,9 @@ func (c *Context) RulesFor(stage string) Rules {
 	}
 	if c.SheetMethod {
 		rules.Sheet = c.Sheet
+	}
+	if stage == "description" {
+		rules.ShootingModel = c.ShootingModel
 	}
 	rules.Manual = c.SingleFrame
 	rules.Static = c.StaticShot

@@ -73,6 +73,9 @@ import type {
 import type * as productionworkflow from '../../bindings/songframe/internal/productionworkflow/models';
 import type {
   ProductionEditOptions,
+  ProductionExternalEditOptions,
+  ProductionShootingAdvice,
+  ProductionShootingChoices,
   ProductionFramePrompt,
   ProductionPass,
   ProductionProposal,
@@ -697,8 +700,8 @@ export function createApi(b: Bindings): Api {
     call('savedLooks.unbind', async () => (await (await b.savedLooks()).Unbind(project, reference)) as SavedLooksView, false);
   api.savedLooks.remove = (project, look) =>
     call('savedLooks.remove', async () => (await (await b.savedLooks()).Remove(project, look)) as SavedLooksView, false);
-  api.savedLooks.shot = (project, shot, method) =>
-    call('savedLooks.shot', async () => (await (await b.savedLooks()).Shot(project, shot, method ?? '')) as ShotLooksView, false);
+  api.savedLooks.shot = (project, shot, method, shootingModel) =>
+    call('savedLooks.shot', async () => (await (await b.savedLooks()).Shot(project, shot, method ?? '', shootingModel ?? '')) as ShotLooksView, false);
 
   api.timing.view = (project) =>
     call('timing.view', async () => {
@@ -1186,6 +1189,30 @@ export function createApi(b: Bindings): Api {
     call(
       'productionWorkflow.editOptions',
       async () => (await (await b.productionWorkflow()).EditOptions(project, shot, packageDir)) as ProductionEditOptions,
+      false
+    );
+  api.productionWorkflow.externalEditOptions = (project, shot, path) =>
+    call(
+      'productionWorkflow.externalEditOptions',
+      async () => (await (await b.productionWorkflow()).ExternalEditOptions(project, shot, path)) as ProductionExternalEditOptions,
+      false
+    );
+  api.productionWorkflow.shootingChoices = (project, shot) =>
+    call(
+      'productionWorkflow.shootingChoices',
+      async () => (await (await b.productionWorkflow()).ShootingChoices(project, shot)) as ProductionShootingChoices,
+      false
+    );
+  api.productionWorkflow.startShootingAdvice = (project, shot) =>
+    call(
+      'productionWorkflow.startShootingAdvice',
+      async () => (await (await b.productionWorkflow()).StartShootingAdvice(project, shot)) as ProductionShootingAdvice,
+      false
+    );
+  api.productionWorkflow.shootingAdvice = (project, shot, id) =>
+    call(
+      'productionWorkflow.shootingAdvice',
+      async () => (await (await b.productionWorkflow()).ShootingAdvice(project, shot, id)) as ProductionShootingAdvice,
       false
     );
   api.productionWorkflow.createEdit = (input) =>

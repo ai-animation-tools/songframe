@@ -54,6 +54,7 @@ const methodEdit = "edit"
 const (
 	editFromAttempt  = "attempt"
 	editFromKit      = "kit"
+	editFromExternal = "external"
 	editOriginal     = "original"
 	editAccepted     = "accepted"
 	editSourceFile   = "edit/source.mp4"
@@ -113,17 +114,22 @@ type EditImage struct {
 // полученным результатом (исходник — её оригинал, Video пусто); "" — принятый комплект плана,
 // тогда Video обязательно: original (участок оригинала) или accepted (принятый ролик). Start и End
 // — участок исходника в секундах; Request — что исправить, по-русски; Images — картинки по
-// порядку; Looks — коды героев, чей облик держит сохранённый образ.
+// порядку; Looks — коды героев, чей облик держит сохранённый образ. При ExternalPath выбирается
+// один внешний ролик и одно фото героя, без PackageDir, Video и Looks. MotionDirection задаёт
+// ориентацию героя при переносе движения; пустое значение выбирает замену в исходном видео.
 type EditInput struct {
-	Project    string      `json:"project"`
-	Shot       string      `json:"shot"`
-	PackageDir string      `json:"packageDir,omitempty"`
-	Video      string      `json:"video,omitempty"`
-	Start      float64     `json:"start"`
-	End        float64     `json:"end"`
-	Request    string      `json:"request"`
-	Images     []EditImage `json:"images"`
-	Looks      []string    `json:"looks"`
+	Project         string      `json:"project"`
+	Shot            string      `json:"shot"`
+	PackageDir      string      `json:"packageDir,omitempty"`
+	Video           string      `json:"video,omitempty"`
+	ExternalPath    string      `json:"externalPath,omitempty"`
+	MotionDirection string      `json:"motionDirection,omitempty"`
+	ShootingModel   string      `json:"shootingModel,omitempty"`
+	Start           float64     `json:"start"`
+	End             float64     `json:"end"`
+	Request         string      `json:"request"`
+	Images          []EditImage `json:"images"`
+	Looks           []string    `json:"looks"`
 }
 
 // EditOptions — ProductionEditOptions: пределы режима правки и исходники, которые можно
@@ -164,10 +170,13 @@ type EditProbe struct {
 	FrameRate string
 	FPS       float64
 	Frames    int
+	Width     int
+	Height    int
+	HDR       bool
 }
 
-// editRules — режим правки провайдера видео проекта; nil — режима нет.
-func (w *Workflow) editRules(c *Context) *mediaapi.EditRules {
+// videoModeRules — режимы провайдера видео проекта; nil — адаптера видео нет.
+func (w *Workflow) videoModeRules(c *Context) *mediaapi.VideoRules {
 	provider, _ := c.Settings.Value("provider").(string)
 	if !mediaproviders.Supports(provider, mediaproviders.Video) || w.options.VideoMedia == nil {
 		return nil
@@ -176,7 +185,14 @@ func (w *Workflow) editRules(c *Context) *mediaapi.EditRules {
 	if !ok || media == nil || media.Paid.Rules.Video == nil {
 		return nil
 	}
-	return media.Paid.Rules.Video.Edit
+	return media.Paid.Rules.Video
+}
+
+func (w *Workflow) editRules(c *Context) *mediaapi.EditRules {
+	if rules := w.videoModeRules(c); rules != nil {
+		return rules.Edit
+	}
+	return nil
 }
 
 // editReason — почему плану c правка видео недоступна по его виду и провайдеру; "" — доступна.
@@ -374,16 +390,23 @@ func probeVideo(ctx context.Context, path string) (EditProbe, error) {
 			parsed, _ := strconv.ParseFloat(toolrt.Str(value), 64)
 			return parsed
 		}
-		rate := ""
-		if value, ok := stream.Get("r_frame_rate"); ok && value != nil {
-			rate = toolrt.Str(value)
-		}
+		rate := toolrt.Str(stream.Value("r_frame_rate"))
 		fps := frameRate(rate)
-		result := EditProbe{Seconds: number("duration"), FrameRate: rate, FPS: fps, Frames: int(number("nb_frames"))}
+		result := EditProbe{
+			Seconds: number("duration"), FrameRate: rate, FPS: fps, Frames: int(number("nb_frames")),
+			Width: int(number("width")), Height: int(number("height")),
+			HDR: toolrt.Equal(stream.Value("color_transfer"), "smpte2084") || toolrt.Equal(stream.Value("color_transfer"), "arib-std-b67"),
+		}
+		// В MKV и WebM длительность часто записана только для контейнера.
+		if result.Seconds == 0 {
+			if format, _ := probed.Value("format").(*toolrt.Dict); format != nil {
+				result.Seconds, _ = strconv.ParseFloat(toolrt.Str(format.Value("duration")), 64)
+			}
+		}
 		if result.Frames == 0 && fps > 0 {
 			result.Frames = int(math.Round(result.Seconds * fps))
 		}
-		if result.Seconds <= 0 || fps <= 0 {
+		if !positiveFinite(result.Seconds) || !positiveFinite(fps) {
 			break
 		}
 		return result, nil
@@ -410,20 +433,20 @@ func frameRate(text string) float64 {
 
 // cutVideo — участок source с кадра first до кадра last (не включая) в target: Options.CutVideo или
 // FFmpeg.
-func (w *Workflow) cutVideo(ctx context.Context, source, target string, first, last, total int) error {
+func (w *Workflow) cutVideo(ctx context.Context, source, target string, first, last int, probe EditProbe, external bool) error {
 	if w.options.CutVideo != nil {
 		return w.options.CutVideo(ctx, source, target, first, last)
 	}
-	return cutVideo(ctx, source, target, first, last, total)
+	return cutVideo(ctx, source, target, first, last, probe, external)
 }
 
 // cutVideo — участок оригинала по кадровой сетке источника без смены скорости и без звука. Весь
 // ролик копируется байт в байт: правке отдаётся тот файл, что получен.
-func cutVideo(ctx context.Context, source, target string, first, last, total int) error {
+func cutVideo(ctx context.Context, source, target string, first, last int, probe EditProbe, external bool) error {
 	if err := os.MkdirAll(filepath.Dir(target), 0o777); err != nil {
 		return err
 	}
-	if first == 0 && last >= total {
+	if !external && first == 0 && last >= probe.Frames {
 		data, err := os.ReadFile(source)
 		if err != nil {
 			return dynvalue.FsError("open", source, err)
@@ -433,8 +456,17 @@ func cutVideo(ctx context.Context, source, target string, first, last, total int
 	ctx, cancel := context.WithTimeout(ctx, editCutTimeout)
 	defer cancel()
 	filter := "trim=start_frame=" + strconv.Itoa(first) + ":end_frame=" + strconv.Itoa(last) + ",setpts=PTS-STARTPTS"
-	result, err := mediacmd.Run(ctx, mediacmd.FFmpeg(), "-v", "error", "-nostdin", "-y", "-i", source, "-vf", filter,
-		"-an", "-c:v", "libx264", "-preset", "slow", "-crf", "12", "-pix_fmt", "yuv420p", "-map_metadata", "-1", target)
+	if external {
+		// Сетка окна относится к времени просмотра. У ролика с телефона интервалы между
+		// кадрами могут отличаться, поэтому приводим их к сетке по входным временным меткам.
+		filter = "setpts=PTS-STARTPTS,fps=" + strconv.FormatFloat(probe.FPS, 'f', -1, 64) + "," + filter
+	}
+	args := []string{"-v", "error", "-nostdin", "-y", "-i", source}
+	if external {
+		args = append(args, "-map", "0:v:0")
+	}
+	args = append(args, "-vf", filter, "-an", "-c:v", "libx264", "-preset", "slow", "-crf", "12", "-pix_fmt", "yuv420p", "-map_metadata", "-1", target)
+	result, err := mediacmd.Run(ctx, mediacmd.FFmpeg(), args...)
 	if err != nil {
 		return err
 	}
@@ -455,8 +487,20 @@ func (w *Workflow) CreateEdit(ctx context.Context, input EditInput) (View, error
 	if request == "" || strings.Contains(input.Request, "\x00") {
 		return View{}, errors.New(textEditRequestRequired)
 	}
+	if !isOptionalText(input.ShootingModel) {
+		return View{}, errors.New(textShootingModelInvalid)
+	}
 	kit := input.PackageDir == ""
+	external := input.ExternalPath != ""
 	switch {
+	case external && (input.PackageDir != "" || input.Video != ""):
+		return View{}, errors.New(textExternalEditSourceConflict)
+	case external && (len(input.Images) != 1 || len(input.Looks) != 0):
+		return View{}, errors.New(textExternalEditOneImage)
+	case external:
+		kit = false
+	case input.MotionDirection != "":
+		return View{}, errors.New(textExternalEditSourceConflict)
 	case kit && input.Video != editOriginal && input.Video != editAccepted:
 		return View{}, errors.New(textEditVideoRequired)
 	case !kit && input.Video != "" && input.Video != editOriginal:
@@ -464,6 +508,15 @@ func (w *Workflow) CreateEdit(ctx context.Context, input EditInput) (View, error
 	}
 	w.mu.Lock()
 	c, err := ReadContext(input.Project, input.Shot, input.PackageDir)
+	if err == nil {
+		if external {
+			if reason := w.externalEditReason(c); reason != "" {
+				err = errors.New(reason)
+			}
+		} else if reason := w.editReason(c); reason != "" {
+			err = errors.New(reason)
+		}
+	}
 	if err == nil {
 		err = w.editAllowed(c)
 	}
@@ -492,8 +545,6 @@ func (w *Workflow) CreateEdit(ctx context.Context, input EditInput) (View, error
 // editAllowed — под мьютексом: план и проект позволяют начать правку сейчас.
 func (w *Workflow) editAllowed(c *Context) error {
 	switch {
-	case w.editReason(c) != "":
-		return errors.New(w.editReason(c))
 	case w.busy[key(c.Project, c.Shot)] || slices.ContainsFunc(w.options.Agents.List(c.Project), func(job agents.Job) bool { return job.Status == "running" }) ||
 		(c.PackageDir != "" && w.options.IsPackageBusy != nil && w.options.IsPackageBusy(c.Project, c.PackageDir)):
 		return errors.New(textOperationBusy)
@@ -513,8 +564,11 @@ func (w *Workflow) editAllowed(c *Context) error {
 // createEdit — без мьютекса, план отмечен busy: проверки входа, папка попытки и её файлы.
 func (w *Workflow) createEdit(ctx context.Context, c *Context, input EditInput, request string, kit bool) (string, error) {
 	rules := w.editRules(c)
+	external := input.ExternalPath != ""
 	video := input.Video
-	if !kit {
+	if external {
+		video = editFromExternal
+	} else if !kit {
 		video = editOriginal
 	}
 	// Источник закрепляется отдельной копией под общей границей; кодирование её не держит.
@@ -536,7 +590,11 @@ func (w *Workflow) createEdit(ctx context.Context, c *Context, input EditInput, 
 	}
 	// Путь, версия и происхождение выбираются в той же границе, что снимок и копия.
 	if err == nil {
-		source, err = editSourcePath(c, kit, video)
+		if external {
+			source, err = externalEditPath(input.ExternalPath)
+		} else {
+			source, err = editSourcePath(c, kit, video)
+		}
 	}
 	if err == nil {
 		var ok bool
@@ -544,11 +602,14 @@ func (w *Workflow) createEdit(ctx context.Context, c *Context, input EditInput, 
 		if !ok {
 			err = errors.New(textEditSourceMissing)
 		}
-		frozen = filepath.Join(temporary, filepath.Base(source))
+		frozen = filepath.Join(temporary, "video", filepath.Base(source))
 	}
 	var hashes *dynvalue.Object
 	if err == nil {
-		allowed := []string{rel(c.Project, source), "plan/production-status.json", rel(c.Project, filepath.Join(c.Project, "assets", "shots", c.Shot, "manifest.json"))}
+		var allowed []string
+		if !external {
+			allowed = []string{rel(c.Project, source), acceptance.ProductionStatus, rel(c.Project, filepath.Join(c.Project, "assets", "shots", c.Shot, "manifest.json"))}
+		}
 		for _, image := range input.Images {
 			if relative, e := filepath.Rel(c.Project, image.Path); e == nil && filepath.IsLocal(relative) {
 				allowed = append(allowed, filepath.ToSlash(relative))
@@ -581,7 +642,7 @@ func (w *Workflow) createEdit(ctx context.Context, c *Context, input EditInput, 
 		}
 	}
 	var fingerprint, timing any
-	if err == nil {
+	if err == nil && !external {
 		fingerprint, timing, err = editOrigin(c, kit)
 	}
 	lock.Unlock()
@@ -613,6 +674,16 @@ func (w *Workflow) createEdit(ctx context.Context, c *Context, input EditInput, 
 	if err != nil {
 		return "", err
 	}
+	if !positiveFinite(probe.FPS) || !positiveFinite(probe.Seconds) ||
+		math.IsNaN(input.Start) || math.IsNaN(input.End) || math.IsInf(input.End, 0) || input.Start < 0 || input.End <= input.Start {
+		return "", errors.New(textEditSegmentInvalid)
+	}
+	if external {
+		if input.End > probe.Seconds+1e-3 {
+			return "", errors.New(textEditSegmentInvalid)
+		}
+		probe.Frames = int(math.Round(probe.Seconds * probe.FPS))
+	}
 	first, last := int(math.Round(input.Start*probe.FPS)), int(math.Round(input.End*probe.FPS))
 	// Конец «весь ролик» у файла с переменной частотой кадров даёт по r_frame_rate номер за последним
 	// кадром: в пределах длины ролика он прижимается к числу кадров.
@@ -623,12 +694,18 @@ func (w *Workflow) createEdit(ctx context.Context, c *Context, input EditInput, 
 		return "", errors.New(textEditSegmentInvalid)
 	}
 	seconds := float64(last-first) / probe.FPS
-	if seconds < rules.MinSeconds-1e-6 || seconds > rules.MaxSeconds+1e-6 {
+	if external {
+		if err := w.checkExternalEdit(c, input.MotionDirection, probe, seconds); err != nil {
+			return "", err
+		}
+	} else if seconds < rules.MinSeconds-1e-6 || seconds > rules.MaxSeconds+1e-6 {
 		return "", errors.New(textEditSegmentLength(seconds, rules.MinSeconds, rules.MaxSeconds))
 	}
 	entities := shotEntities(c)
 	known := func(code string) bool {
-		return slices.ContainsFunc(entities, func(entity ShotEntity) bool { return entity.Code == code })
+		return slices.ContainsFunc(entities, func(entity ShotEntity) bool {
+			return entity.Code == code && (!external || entity.Kind == "character")
+		})
 	}
 	for _, image := range input.Images {
 		info, err := os.Stat(image.Path)
@@ -644,7 +721,7 @@ func (w *Workflow) createEdit(ctx context.Context, c *Context, input EditInput, 
 			return "", errors.New(textEditLookUnknown)
 		}
 	}
-	if count := len(input.Images) + len(input.Looks); count > rules.MaxInputs {
+	if count := len(input.Images) + len(input.Looks); !external && count > rules.MaxInputs {
 		return "", errors.New(textEditInputsOver(count, rules.MaxInputs))
 	}
 	target := nextPackage(c.Project, c.Shot)
@@ -695,8 +772,24 @@ func (w *Workflow) writeEdit(ctx context.Context, c *Context, target string, spe
 		return err
 	}
 	cut := filepath.Join(target, filepath.FromSlash(editSourceFile))
-	if err := w.cutVideo(ctx, spec.frozen, cut, spec.first, spec.last, spec.probe.Frames); err != nil {
+	external := spec.video == editFromExternal
+	if err := w.cutVideo(ctx, spec.frozen, cut, spec.first, spec.last, spec.probe, external); err != nil {
 		return err
+	}
+	if external {
+		probe, err := w.probeVideo(ctx, cut)
+		if err != nil {
+			return err
+		}
+		if err := w.checkExternalEdit(c, spec.input.MotionDirection, probe, probe.Seconds); err != nil {
+			return err
+		}
+		if spec.input.MotionDirection == "" {
+			if err := checkExternalEditSize(cut, w.editRules(c)); err != nil {
+				return err
+			}
+		}
+		spec.seconds = probe.Seconds
 	}
 	cutSHA, ok := filedigest.File(cut)
 	if !ok {
@@ -730,15 +823,24 @@ func (w *Workflow) writeEdit(ctx context.Context, c *Context, target string, spe
 		return err
 	}
 	record := dynvalue.NewObject()
-	if spec.kit {
+	switch {
+	case external:
+		record.Set("from", editFromExternal)
+		record.Set("package", nil)
+		if spec.input.MotionDirection != "" {
+			record.Set("motion_direction", spec.input.MotionDirection)
+		}
+	case spec.kit:
 		record.Set("from", editFromKit)
 		record.Set("package", nil)
-	} else {
+	default:
 		record.Set("from", editFromAttempt)
 		record.Set("package", rel(c.Project, c.PackageDir))
 	}
 	record.Set("video", spec.video)
-	record.Set("source", rel(c.Project, spec.source))
+	if !external {
+		record.Set("source", rel(c.Project, spec.source))
+	}
 	record.Set("source_sha256", spec.sourceSHA)
 	record.Set("frame_rate", spec.probe.FrameRate)
 	record.Set("start_frame", float64(spec.first))
@@ -764,6 +866,9 @@ func (w *Workflow) writeEdit(ctx context.Context, c *Context, target string, spe
 	}
 	record.Set("looks", looked)
 	workflow.Set("generation_method", methodEdit)
+	if model := dynvalue.Trim(spec.input.ShootingModel); model != "" {
+		workflow.Set(shootingModelKey, model)
+	}
 	workflow.Set("edit", record)
 	workflow.Set("references", references)
 	looks := make([]any, len(spec.input.Looks))
@@ -771,7 +876,7 @@ func (w *Workflow) writeEdit(ctx context.Context, c *Context, target string, spe
 		looks[index] = code
 	}
 	workflow.Set("saved_looks", &dynvalue.Array{Items: looks})
-	if spec.fingerprint != dynvalue.Undefined {
+	if !external && spec.fingerprint != dynvalue.Undefined {
 		workflow.Set("scene_sha256", dynvalue.DeepClone(spec.fingerprint))
 	}
 	if spec.timing != dynvalue.Undefined && spec.timing != nil {
@@ -804,6 +909,18 @@ func nonEmpty(text string) any {
 // checkEditMarks — метки видеопромпта попытки правки: видео только [#V01], картинки — референсы
 // попытки (checkReferenceMarks).
 func checkEditMarks(c *Context, prompt string) error {
+	if isExternalEdit(c) {
+		looks := len(savedlooks.Codes(prompt)) > 0 || savedlooks.Broken(prompt) != ""
+		if editMotionDirection(c) != "" {
+			if looks || strings.Contains(prompt, "[#") {
+				return errors.New(textExternalMotionMarks)
+			}
+			return nil
+		}
+		if looks {
+			return errors.New(textExternalEditLookMarks)
+		}
+	}
 	for _, match := range editMarkAny.FindAllStringSubmatch(prompt, -1) {
 		if match[1] != editVideoMark {
 			return errors.New(textEditMarkUnknown(match[1]))
@@ -876,6 +993,9 @@ func (w *Workflow) editAttachments(ctx context.Context, c *Context, shot string)
 	value.Set("seconds", dynvalue.Get(record, "seconds"))
 	value.Set("source", dynvalue.Get(record, "from"))
 	value.Set("video", dynvalue.Get(record, "video"))
+	if direction := editMotionDirection(c); direction != "" {
+		value.Set("motion_direction", direction)
+	}
 	if err == nil {
 		value.Set("path", rel(c.Project, source))
 	} else {
@@ -889,10 +1009,7 @@ func (w *Workflow) editAttachments(ctx context.Context, c *Context, shot string)
 // editInputs — входы запроса правки: исходное видео в слоте видео режима, затем картинки попытки
 // по порядку в слотах картинок. Подписи — «Исходное видео правки» и «Референс»: с ними входы
 // попадут в принятый комплект.
-func editInputs(c *Context, rules *mediaapi.EditRules) ([]providers.PaidInputItem, error) {
-	if rules == nil {
-		return nil, errors.New(textEditUnavailable)
-	}
+func editInputs(c *Context, videoSlot string, imageSlot func(int) string) ([]providers.PaidInputItem, error) {
 	approved, err := c.editApproved()
 	if err != nil {
 		return nil, err
@@ -904,13 +1021,17 @@ func editInputs(c *Context, rules *mediaapi.EditRules) ([]providers.PaidInputIte
 	if err != nil {
 		return nil, err
 	}
-	inputs := []providers.PaidInputItem{{Flag: "input", Slot: rules.VideoSlot, Path: rel(c.Project, source), Role: roleEditSource}}
-	for index, item := range referenceItems(c.Workflow) {
+	inputs := []providers.PaidInputItem{{Flag: "input", Slot: videoSlot, Path: rel(c.Project, source), Role: roleEditSource}}
+	items := referenceItems(c.Workflow)
+	if isExternalEdit(c) && len(items) != 1 {
+		return nil, errors.New(textExternalEditOneImage)
+	}
+	for index, item := range items {
 		full, err := packageFile(c, dynvalue.Get(item, "path"))
 		if err != nil {
 			return nil, err
 		}
-		inputs = append(inputs, providers.PaidInputItem{Flag: "input", Slot: rules.ImageSlot(index), Path: rel(c.Project, full), Role: roleEditImage})
+		inputs = append(inputs, providers.PaidInputItem{Flag: "input", Slot: imageSlot(index), Path: rel(c.Project, full), Role: roleEditImage})
 	}
 	return inputs, nil
 }

@@ -33,6 +33,7 @@ export function OwnPromptDialog({
   limit,
   inputMarks,
   looksMethod,
+  videoGuide,
   sheet,
   busy,
   error,
@@ -51,6 +52,8 @@ export function OwnPromptDialog({
   /** Способ попытки для статусов образов героев: у правки — 'edit'; без него — по опорам. */
   sheet?: ProductionSheet;
   looksMethod?: 'references' | 'edit';
+  /** Видео-эталон берёт одно выбранное фото, сохранённые образы к нему не добавляются. */
+  videoGuide?: boolean;
   /** Отказ Go последней попытки сохранения: окно остаётся открытым для исправления. */
   error: string | null;
   onClose(): void;
@@ -96,7 +99,7 @@ export function OwnPromptDialog({
     >
       <Stack spacing={2} sx={{ pt: 1 }}>
         <Typography variant="body2" color="text.secondary">
-          {sheet ? productionTexts.sheet.promptHint : texts.saveHint}
+          {sheet ? productionTexts.sheet.promptHint : videoGuide ? productionTexts.videoGuide.promptHint : texts.saveHint}
         </Typography>
         {error ? (
           <Alert severity="error">
@@ -118,7 +121,11 @@ export function OwnPromptDialog({
             </Box>
           </Stack>
         ) : null}
-        {sheet ? <ReferenceSheet sheet={sheet} /> : <SavedLookMarks project={project} shot={shot} onInsert={insertMark} method={looksMethod} />}
+        {sheet ? (
+          <ReferenceSheet sheet={sheet} />
+        ) : videoGuide ? null : (
+          <SavedLookMarks project={project} shot={shot} onInsert={insertMark} method={looksMethod} />
+        )}
         <TextField
           inputRef={field}
           label={texts.prompt}

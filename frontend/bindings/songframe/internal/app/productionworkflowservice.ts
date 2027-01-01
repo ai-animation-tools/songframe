@@ -53,8 +53,8 @@ export function BuildManual(project: string, shot: string, packageDir: string): 
 }
 
 /**
- * CreateEdit — productionWorkflow.createEdit: новая попытка правки готового видео по окну
- * «Исправить деталь». Платной отправки здесь нет — она после видеопромпта и запроса; попытки
+ * CreateEdit — productionWorkflow.createEdit: новая попытка правки готового видео
+ * или съёмки по внешнему ролику. Платная отправка идёт после видеопромпта и запроса; попытки
  * лежат вне Git, поэтому точка истории проекта не нужна.
  */
 export function CreateEdit(input: productionworkflow$0.EditInput): $CancellablePromise<productionworkflow$0.View> {
@@ -74,6 +74,14 @@ export function Discard(project: string, shot: string, packageDir: string, id: s
  */
 export function EditOptions(project: string, shot: string, packageDir: string): $CancellablePromise<productionworkflow$0.EditOptions> {
     return $Call.ByID(3350759548, project, shot, packageDir);
+}
+
+/**
+ * ExternalEditOptions — productionWorkflow.externalEditOptions: метаданные внешнего ролика
+ * и доступные для него способы съёмки.
+ */
+export function ExternalEditOptions(project: string, shot: string, path: string): $CancellablePromise<productionworkflow$0.ExternalEditOptions> {
+    return $Call.ByID(1661518113, project, shot, path);
 }
 
 /**
@@ -199,11 +207,32 @@ export function SetGenerationMethod(project: string, shot: string, packageDir: s
 }
 
 /**
+ * ShootingAdvice возвращает состояние консультации и проверенную карточку.
+ */
+export function ShootingAdvice(project: string, shot: string, jobID: string): $CancellablePromise<productionworkflow$0.ShootingAdvice> {
+    return $Call.ByID(59522423, project, shot, jobID);
+}
+
+/**
+ * ShootingChoices возвращает предварительные условия без вызова агента.
+ */
+export function ShootingChoices(project: string, shot: string): $CancellablePromise<productionworkflow$0.ShootingChoices> {
+    return $Call.ByID(4069127257, project, shot);
+}
+
+/**
  * Start — productionWorkflow.start: сначала проверка доступа KindAgent — сохранённый агент,
  * найденная программа и вход, затем запуск подготовки.
  */
 export function Start(input: productionworkflow$0.StartInput): $CancellablePromise<productionworkflow$0.View> {
     return $Call.ByID(3623320126, input);
+}
+
+/**
+ * StartShootingAdvice проверяет доступ так же, как при подготовке описания.
+ */
+export function StartShootingAdvice(project: string, shot: string): $CancellablePromise<productionworkflow$0.ShootingAdvice> {
+    return $Call.ByID(4158257575, project, shot);
 }
 
 /**

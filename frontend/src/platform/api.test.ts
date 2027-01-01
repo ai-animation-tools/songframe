@@ -394,6 +394,7 @@ describe('Граница window.api', () => {
     await api.savedLooks.shot('/клип', 'M01');
     await api.savedLooks.shot('/клип', 'M01', 'references');
     await api.savedLooks.shot('/клип', 'M01', 'edit');
+    await api.savedLooks.shot('/клип', 'M01', 'references', 'test-video-pro');
     expect(calls).toEqual([
       ['View', '/клип', false],
       ['View', '/клип', true],
@@ -401,9 +402,10 @@ describe('Граница window.api', () => {
       ['Bind', '/клип', 'hero', '7', true],
       ['Unbind', '/клип', 'hero'],
       ['Remove', '/клип', '7'],
-      ['Shot', '/клип', 'M01', ''],
-      ['Shot', '/клип', 'M01', 'references'],
-      ['Shot', '/клип', 'M01', 'edit']
+      ['Shot', '/клип', 'M01', '', ''],
+      ['Shot', '/клип', 'M01', 'references', ''],
+      ['Shot', '/клип', 'M01', 'edit', ''],
+      ['Shot', '/клип', 'M01', 'references', 'test-video-pro']
     ]);
   });
 

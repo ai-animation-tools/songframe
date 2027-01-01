@@ -8,8 +8,8 @@
  * и длину исходников сообщает Go (editOptions) — окно их не выдумывает; окончательную проверку делает Go при создании попытки,
  * его отказ остаётся в окне (error). Платной отправки здесь нет: она идёт после видеопромпта и запроса.
  */
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { Alert, Box, Button, Chip, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, Stack, TextField, Typography } from '@mui/material';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import { Alert, Box, Chip, FormControl, FormControlLabel, FormLabel, Radio, RadioGroup, Stack, TextField, Typography } from '@mui/material';
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -26,20 +26,12 @@ import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { ImageGallery } from '../../../components/ImageGallery';
 import { ImageThumbnail } from '../../../components/ImageThumbnail';
 import { LinkedText } from '../../../components/LinkedText';
-import { NumberField } from '../../../components/NumberField';
-import { VideoPlayer } from '../../../components/VideoPlayer';
 import { IMAGE_FILTER } from '../../../file-filters';
-import { editSegmentEnd, editSegmentLength, editSegmentProblem, formatEditSeconds, initialEditSegment, type EditSegment } from '../editVideo';
+import { editCastImages, editSegmentProblem, editSegmentProblemText, initialEditSegment, type EditSegment, type EditItem } from '../editVideo';
+import { EditVideoSegment } from './EditVideoSegment';
 import { ShotFrameButton, type ShotFrameSource } from './ShotFrameDialog';
 
 const texts = productionTexts.editVideo;
-
-/** Картинка правки в списке окна: путь, код сущности кастинга (у её изображения) и подпись. */
-interface EditItem {
-  path: string;
-  entity?: string;
-  label: string;
-}
 
 const fileName = (path: string): string => path.split(/[\\/]/).pop() ?? path;
 
@@ -76,13 +68,10 @@ export function EditVideoDialog({
   const [segment, setSegment] = useState<Partial<EditSegment>>({});
   const [startValid, setStartValid] = useState(true);
   const [endValid, setEndValid] = useState(true);
-  const [startReset, setStartReset] = useState<object | null>(null);
-  const [endReset, setEndReset] = useState<object | null>(null);
   const [request, setRequest] = useState('');
   const [items, setItems] = useState<EditItem[]>([]);
   const [looks, setLooks] = useState<string[]>([]);
   const [gallery, setGallery] = useState<{ images: { imagePath: string; label: string }[]; index: number } | null>(null);
-  const player = useRef<HTMLVideoElement | null>(null);
   const kit = packageDir === '';
 
   useEffect(() => {
@@ -117,6 +106,8 @@ export function EditVideoDialog({
     setVideo(next);
     const source = loaded.sources.find((item) => item.video === next);
     if (source) setSegment(initialEditSegment(source, loaded.maxSeconds));
+    setStartValid(true);
+    setEndValid(true);
   }
 
   const source = options?.sources.find((item) => item.video === video) ?? null;
@@ -132,15 +123,10 @@ export function EditVideoDialog({
   const withLook = (code: string): boolean => heroes.some((hero) => hero.code === code && (hero.status === 'ready' || hero.status === 'stale'));
   const candidates = useMemo(
     () =>
-      (options?.heroes ?? [])
-        .filter((hero) => !withLook(hero.code))
-        .flatMap((hero) => {
-          const entity = cast?.cast?.entities.find((item) => item.id === hero.code);
-          return (entity?.images ?? []).flatMap((relative, index) => {
-            const path = cast?.imagePaths[relative];
-            return path ? [{ path, entity: hero.code, label: texts.inputs.castImage({ name: hero.name, index: index + 1 }) }] : [];
-          });
-        }),
+      editCastImages(
+        (options?.heroes ?? []).filter((hero) => !withLook(hero.code)),
+        cast
+      ),
     // withLook зависит только от heroes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [options, heroes, cast]
@@ -157,25 +143,16 @@ export function EditVideoDialog({
       notify(describeError(reason), 'error');
     }
   };
-  const fromPlayer = (): number | undefined => (player.current ? Math.round(player.current.currentTime * 1000) / 1000 : undefined);
-  /** Конец по плееру не дальше конца ролика: в самом конце плеер даёт время, которое округляется за ролик. */
-  const endFromPlayer = (): number | undefined => {
-    const time = player.current?.currentTime;
-    return time === undefined ? undefined : source ? editSegmentEnd(time, source.seconds) : fromPlayer();
-  };
-
   const reason = busy
     ? texts.busyReason
     : loadError
       ? loadError
-      : !options
+      : !limits
         ? texts.loading
         : !video
           ? texts.choice.required
           : segmentProblem
-            ? segmentProblem === 'invalid'
-              ? texts.segment.invalid
-              : texts.segment[segmentProblem]({ min: formatEditSeconds(options.minSeconds), max: formatEditSeconds(options.maxSeconds) })
+            ? editSegmentProblemText(segmentProblem, limits)
             : !request.trim()
               ? texts.request.required
               : null;
@@ -262,91 +239,19 @@ export function EditVideoDialog({
         {options && !kit && source ? <Typography variant="body2">{texts.attemptSource}</Typography> : null}
 
         {source && limits ? (
-          <Stack key={source.video} spacing={1} component="section" aria-label={texts.source.heading}>
-            <Typography variant="subtitle2">{texts.source.heading}</Typography>
-            <Box sx={{ maxWidth: 640 }}>
-              <VideoPlayer
-                key={source.video}
-                path={source.path}
-                videoRef={player}
-                label={texts.source.player({ shot })}
-                actions={
-                  <>
-                    <Button
-                      size="small"
-                      title={texts.segment.setStartHint}
-                      disabled={busy}
-                      onClick={() => {
-                        setSegment((current) => ({ ...current, start: fromPlayer() }));
-                        // Подстановка из плеера заменяет ошибочную строку начала, даже если время совпало.
-                        setStartReset({});
-                      }}
-                    >
-                      {texts.segment.setStart}
-                    </Button>
-                    <Button
-                      size="small"
-                      title={texts.segment.setEndHint}
-                      disabled={busy}
-                      onClick={() => {
-                        setSegment((current) => ({ ...current, end: endFromPlayer() }));
-                        setEndReset({});
-                      }}
-                    >
-                      {texts.segment.setEnd}
-                    </Button>
-                  </>
-                }
-              />
-            </Box>
-            <Typography variant="caption" color="text.secondary">
-              {texts.source.length({ seconds: formatEditSeconds(source.seconds) })}
-            </Typography>
-            <Typography variant="subtitle2">{texts.segment.heading}</Typography>
-            <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
-              <NumberField
-                label={texts.segment.start}
-                value={segment.start}
-                min={0}
-                max={source.seconds}
-                step={0.1}
-                disabled={busy}
-                onChange={(value) => setSegment((current) => ({ ...current, start: value }))}
-                onValidityChange={setStartValid}
-                resetKey={startReset}
-                sx={{ width: 160 }}
-                optional
-              />
-              <NumberField
-                label={texts.segment.end}
-                value={segment.end}
-                min={0}
-                max={source.seconds}
-                step={0.1}
-                disabled={busy}
-                onChange={(value) => setSegment((current) => ({ ...current, end: value }))}
-                onValidityChange={setEndValid}
-                resetKey={endReset}
-                sx={{ width: 160 }}
-                optional
-              />
-            </Stack>
-            {segmentProblem ? (
-              <Alert severity="warning">
-                {segmentProblem === 'invalid'
-                  ? texts.segment.invalid
-                  : texts.segment[segmentProblem]({ min: formatEditSeconds(limits.minSeconds), max: formatEditSeconds(limits.maxSeconds) })}
-              </Alert>
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                {texts.segment.summary({
-                  seconds: formatEditSeconds(editSegmentLength({ start: segment.start ?? 0, end: segment.end ?? 0 })),
-                  min: formatEditSeconds(limits.minSeconds),
-                  max: formatEditSeconds(limits.maxSeconds)
-                })}
-              </Typography>
-            )}
-          </Stack>
+          <EditVideoSegment
+            key={source.video}
+            source={source}
+            sourceTitle={texts.source.heading}
+            playerLabel={texts.source.player({ shot })}
+            segment={segment}
+            limits={limits}
+            problem={segmentProblem}
+            busy={busy}
+            onChange={(edge, value) => setSegment((current) => ({ ...current, [edge]: value }))}
+            onStartValidity={setStartValid}
+            onEndValidity={setEndValid}
+          />
         ) : null}
 
         <TextField

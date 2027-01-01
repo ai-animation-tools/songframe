@@ -87,18 +87,33 @@ export interface EditImage {
  * полученным результатом (исходник — её оригинал, Video пусто); "" — принятый комплект плана,
  * тогда Video обязательно: original (участок оригинала) или accepted (принятый ролик). Start и End
  * — участок исходника в секундах; Request — что исправить, по-русски; Images — картинки по
- * порядку; Looks — коды героев, чей облик держит сохранённый образ.
+ * порядку; Looks — коды героев, чей облик держит сохранённый образ. При ExternalPath выбирается
+ * один внешний ролик и одно фото героя, без PackageDir, Video и Looks. MotionDirection задаёт
+ * ориентацию героя при переносе движения; пустое значение выбирает замену в исходном видео.
  */
 export interface EditInput {
     "project": string;
     "shot": string;
     "packageDir"?: string;
     "video"?: string;
+    "externalPath"?: string;
+    "motionDirection"?: string;
+    "shootingModel"?: string;
     "start": number;
     "end": number;
     "request": string;
     "images": EditImage[];
     "looks": string[];
+}
+
+/**
+ * EditModeOption — длина входного участка и причина недоступности конкретного файла.
+ */
+export interface EditModeOption {
+    "minSeconds": number;
+    "maxSeconds": number;
+    "imageDirectionMaxSeconds"?: number;
+    "unavailableReason"?: string;
 }
 
 /**
@@ -131,6 +146,18 @@ export interface EditSourceOption {
     "frameRate": string;
     "acceptedStart"?: number | null;
     "acceptedEnd"?: number | null;
+}
+
+/**
+ * ExternalEditOptions — параметры внешнего эталона и доступных для него способов съёмки.
+ * Внешний файл остаётся входом окна и не записывается в проект.
+ */
+export interface ExternalEditOptions {
+    "source": EditSourceOption;
+    "heroes": EditHero[];
+    "windowSeconds": number;
+    "replace": EditModeOption | null;
+    "motion": EditModeOption | null;
 }
 
 /**
@@ -191,6 +218,7 @@ export interface OwnInput {
     "shot": string;
     "packageDir"?: string;
     "method"?: string;
+    "shootingModel"?: string;
     "stage": string;
     "description"?: string;
     "requestSeconds"?: number;
@@ -321,6 +349,56 @@ export interface RetryInput {
     "keyframes"?: number | null;
     "looks"?: string[];
     "method"?: string;
+    "shootingModel"?: string;
+}
+
+/**
+ * ShootingAdvice — состояние отдельной консультации. В интерфейс рекомендации
+ * передаём только проверенный ответ, а не произвольный вывод процесса.
+ */
+export interface ShootingAdvice {
+    "jobId": string;
+    "status": string;
+    "message": string;
+    "report": ShootingReport | null;
+}
+
+/**
+ * ShootingAlternative — один другой способ или модель и причина его рассмотреть.
+ */
+export interface ShootingAlternative {
+    "optionId": string;
+    "reason": string;
+}
+
+/**
+ * ShootingChoices — варианты съёмки новой попытки по каталогу выбранного подключения.
+ */
+export interface ShootingChoices {
+    "options": ShootingOption[];
+    "reason": string;
+}
+
+/**
+ * ShootingOption — совместимость способа и модели до выбора файлов и утверждения промпта.
+ */
+export interface ShootingOption {
+    "id": string;
+    "method": string;
+    "model": string;
+    "condition": string;
+    "unavailable": string;
+}
+
+/**
+ * ShootingReport содержит ссылки на предложенные программой пары способа и модели.
+ * Отсутствие рекомендации допустимо, например когда для стыка не хватает материала.
+ */
+export interface ShootingReport {
+    "optionId": string | null;
+    "reason": string;
+    "warning": string | null;
+    "alternative": ShootingAlternative | null;
 }
 
 /**
@@ -359,6 +437,11 @@ export interface StartInput {
      * отклоняется.
      */
     "method"?: string;
+
+    /**
+     * ShootingModel — предпочтение модели для новой попытки, выбранное перед подготовкой.
+     */
+    "shootingModel"?: string;
 
     /**
      * Looks — коды героев с сохранёнными образами, выбранных пользователем перед описанием, когда
@@ -439,6 +522,12 @@ export interface View {
      * комплект), интерфейс знает сам; почему нельзя сейчас — Reasons.Edit.
      */
     "editAvailable"?: boolean;
+
+    /**
+     * Внешний эталон доступен без полученного результата и принятого комплекта.
+     */
+    "externalEditAvailable"?: boolean;
+    "externalEditUnavailableReason"?: string;
 
     /**
      * StaticShot — план из опор (Context.StaticShot): опор от одной (K01 и необязательные

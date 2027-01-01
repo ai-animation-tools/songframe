@@ -148,7 +148,7 @@ func pick(candidates []ShotEntity, codes []string) []ShotEntity {
 // без записи (описание написано самим пользователем) — всех героев с образами, а предел агент
 // соблюдает сам.
 func (w *Workflow) lookHeroes(ctx context.Context, c *Context, stage string, chosen []string, inherit bool) (*agentLooks, error) {
-	if (stage != "description" && stage != "prompt") || c.StaticShot || c.SheetMethod || c.Manual {
+	if (stage != "description" && stage != "prompt") || c.StaticShot || c.SheetMethod || c.Manual || isExternalEdit(c) {
 		return nil, nil
 	}
 	// Сначала локальные привязки: без них ни объявления моделей, ни список аккаунта не нужны.
@@ -171,7 +171,7 @@ func (w *Workflow) lookHeroes(ctx context.Context, c *Context, stage string, cho
 	if bound, err := store.Bound(media.Paid.ID, c.Project); err != nil || !bound {
 		return nil, err
 	}
-	model, accepting, err := w.expectedLookModel(ctx, c.Project, c.method())
+	model, accepting, err := w.lookModelForChoice(ctx, c.Project, c.method(), c.ShootingModel, false)
 	if err != nil || accepting == nil {
 		return nil, err
 	}
@@ -247,7 +247,7 @@ func lookInputsHash(c *Context, model LookModel, report savedlooks.Report) strin
 // localLookHash читает текущее состояние для сверки предложения. Проверка не обновляет
 // каталог и библиотеку; новый первый образ обнаруживается даже у прежде пустого контекста.
 func (w *Workflow) localLookHash(c *Context, stage string) (any, error) {
-	if (stage != "description" && stage != "prompt") || c.StaticShot || c.SheetMethod || c.Manual || w.options.VideoMedia == nil {
+	if (stage != "description" && stage != "prompt") || c.StaticShot || c.SheetMethod || c.Manual || isExternalEdit(c) || w.options.VideoMedia == nil {
 		return nil, nil
 	}
 	provider, _ := c.Settings.Value("provider").(string)
@@ -266,7 +266,7 @@ func (w *Workflow) localLookHash(c *Context, stage string) (any, error) {
 	if bound, err := store.Bound(provider, c.Project); err != nil || !bound {
 		return nil, err
 	}
-	model, accepting, err := w.lookModel(context.Background(), c.Project, c.method(), true)
+	model, accepting, err := w.lookModelForChoice(context.Background(), c.Project, c.method(), c.ShootingModel, true)
 	if err != nil || accepting == nil {
 		return nil, err
 	}

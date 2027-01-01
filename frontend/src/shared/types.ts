@@ -1153,9 +1153,10 @@ export interface PackageReference {
  * путь вырезанного участка в попытке (нет, если файла нет); request — что исправить, словами пользователя.
  */
 export interface PackageEdit {
-  from: 'attempt' | 'kit';
+  from: 'attempt' | 'kit' | 'external';
   package: string | null;
-  video: 'original' | 'accepted';
+  video: 'original' | 'accepted' | 'external';
+  motionDirection?: 'motion_direction' | 'image_direction';
   source: string;
   startSeconds: number;
   endSeconds: number;

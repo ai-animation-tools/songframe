@@ -49,11 +49,11 @@ export function Remove(project: string, look: string): $CancellablePromise<$mode
 /**
  * Shot — savedLooks.shot: герои «В кадре» плана shot со статусами образов одним бесплатным
  * списком библиотеки. method — способ попытки: "references" (новая попытка по референсам) или
- * "edit" (правка видео) — модель ожидается из режима способа; "" — по опорам. Сбой списка приходит
- * в Error, как у View.
+ * "edit" (правка видео) — модель ожидается из режима способа; "" — по опорам.
+ * shootingModel — явный выбор модели в этих режимах. Сбой списка приходит в Error, как у View.
  */
-export function Shot(project: string, shot: string, method: string): $CancellablePromise<$models.ShotLooksView> {
-    return $Call.ByID(142195193, project, shot, method);
+export function Shot(project: string, shot: string, method: string, shootingModel: string): $CancellablePromise<$models.ShotLooksView> {
+    return $Call.ByID(142195193, project, shot, method, shootingModel);
 }
 
 /**

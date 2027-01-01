@@ -237,6 +237,53 @@ type DurationConstraint struct {
 	MinSeconds *float64
 }
 
+// videoDurations — целые длительности модели и та часть списка, которая подходит правилу окна.
+func (constraint DurationConstraint) videoDurations(arguments *dynvalue.Object) (all, fitting []float64) {
+	all = []float64{}
+	values, ok := stringList(dynvalue.Get(arguments.Value("duration"), "allowed"))
+	if !ok {
+		return all, nil
+	}
+	fitting = []float64{}
+	minimum := 0.0
+	if constraint.MinSeconds != nil {
+		minimum = *constraint.MinSeconds
+	}
+	for _, value := range values {
+		seconds := dynvalue.ToNumber(value)
+		if !dynvalue.IsInteger(seconds) {
+			continue
+		}
+		all = append(all, seconds)
+		if seconds < minimum {
+			continue
+		}
+		var fits bool
+		switch constraint.Rule {
+		case "exact_window":
+			fits = seconds == constraint.WindowSeconds
+		case "min_supported_not_less_than_window":
+			fits = seconds >= constraint.WindowSeconds
+		default:
+			fits = seconds > constraint.WindowSeconds
+		}
+		if fits {
+			fitting = append(fitting, seconds)
+		}
+	}
+	return all, fitting
+}
+
+// VideoDuration — ближайшая длительность для заказа по правилу проекта и модели.
+// Запас ExtraSeconds добавляется к расчётной длине до проверки параметров полного заказа.
+func VideoDuration(item mediaapi.Model, constraint DurationConstraint) (float64, bool) {
+	_, supported := constraint.videoDurations(parseModel(item).arguments)
+	if len(supported) == 0 {
+		return 0, false
+	}
+	return slices.Min(supported) + constraint.ExtraSeconds, true
+}
+
 // ModelSelection — MediaModelSelection контракта: предпочтение, выбранная модель и причина
 // выбора. PreferredModel nil — null.
 type ModelSelection struct {
@@ -511,7 +558,7 @@ var remoteInput = regexp.MustCompile(`(?i)^https?:`)
 
 // validatePaid проверяет запрос по снимку возможностей: значения ограничений берутся только из
 // переданного снимка, названия моделей не подменяются алиасами.
-func validatePaid(rules mediaapi.RequestRules, input PaidInput, caps mediaapi.Capabilities) (*dynvalue.Object, []PaidInputItem, error) {
+func validatePaid(rules mediaapi.RequestRules, input PaidInput, caps mediaapi.Capabilities, materialReady bool) (*dynvalue.Object, []PaidInputItem, error) {
 	index := slices.IndexFunc(caps.Models, func(item mediaapi.Model) bool { return item.Command == input.Command && item.ID == input.Model })
 	if index < 0 {
 		return nil, nil, errors.New(textModelNotDeclared)
@@ -521,7 +568,7 @@ func validatePaid(rules mediaapi.RequestRules, input PaidInput, caps mediaapi.Ca
 	if err != nil {
 		return nil, nil, err
 	}
-	if dynvalue.Trim(input.Prompt) == "" || input.Outputs < 1 || input.Outputs > 9 {
+	if (materialReady && dynvalue.Trim(input.Prompt) == "") || input.Outputs < 1 || input.Outputs > 9 {
 		return nil, nil, errors.New(textInvalidRequest)
 	}
 	parameters := dynvalue.NewObject()
@@ -590,7 +637,7 @@ func validatePaid(rules mediaapi.RequestRules, input PaidInput, caps mediaapi.Ca
 				return nil, nil, errors.New(textProjectParameterMismatch(name, dynvalue.JSONText(parameters.Value(name)), dynvalue.JSONText(expected)))
 			}
 			// Кадр задаёт формат и у моделей, в каталоге которых нет отдельного аргумента.
-			if frameDefined {
+			if frameDefined && materialReady {
 				if err := frameMatchesProject(dynvalue.Resolve(input.Project, frame.Path), supplied, expected); err != nil {
 					return nil, nil, err
 				}
@@ -621,7 +668,7 @@ func validatePaid(rules mediaapi.RequestRules, input PaidInput, caps mediaapi.Ca
 		if remoteInput.MatchString(entry.Path) {
 			return nil, nil, errors.New(textLocalInputsRequired)
 		}
-		if !lstatFile(dynvalue.Resolve(input.Project, entry.Path)) {
+		if materialReady && !lstatFile(dynvalue.Resolve(input.Project, entry.Path)) {
 			return nil, nil, errors.New(textInputUnavailable(entry.Path))
 		}
 	}
@@ -652,36 +699,7 @@ func validatePaid(rules mediaapi.RequestRules, input PaidInput, caps mediaapi.Ca
 		}
 	}
 	if constraint := input.DurationConstraint; constraint != nil {
-		var supported []float64
-		all := []float64{}
-		if allowed, ok := stringList(dynvalue.Get(item.arguments.Value("duration"), "allowed")); ok {
-			minimum := 0.0
-			if constraint.MinSeconds != nil {
-				minimum = *constraint.MinSeconds
-			}
-			supported = []float64{}
-			for _, text := range allowed {
-				seconds := dynvalue.ToNumber(text)
-				if dynvalue.IsInteger(seconds) {
-					all = append(all, seconds)
-				}
-				if !dynvalue.IsInteger(seconds) || seconds < minimum {
-					continue
-				}
-				var fits bool
-				switch constraint.Rule {
-				case "exact_window":
-					fits = seconds == constraint.WindowSeconds
-				case "min_supported_not_less_than_window":
-					fits = seconds >= constraint.WindowSeconds
-				default:
-					fits = seconds > constraint.WindowSeconds
-				}
-				if fits {
-					supported = append(supported, seconds)
-				}
-			}
-		}
+		all, supported := constraint.videoDurations(item.arguments)
 		// Полную длительность уже сверили с allowed. Для разреженной сетки
 		// проверяем отдельно исходный расчёт до добавления запаса.
 		base := parameters.Value("duration")
@@ -807,7 +825,7 @@ func SelectCheckedPaidRequest(paid Paid, input PaidInput, caps mediaapi.Capabili
 			if position < 0 {
 				return PaidInput{}, errors.New(textCommandModelNotDeclared(id, input.Command))
 			}
-			next, err := candidateRequest(paid, input, caps, models[position], candidate)
+			next, err := candidateRequest(paid, input, caps, models[position], candidate, true)
 			if err != nil {
 				return PaidInput{}, err
 			}
@@ -846,7 +864,7 @@ func SelectCheckedPaidRequest(paid Paid, input PaidInput, caps mediaapi.Capabili
 // candidateRequest — запрос input моделью item: её параметры (candidate, без него —
 // input.Parameters), настройки проекта и общая проверка validatePaid. Выбор модели и его
 // обоснование — у вызывающего.
-func candidateRequest(paid Paid, input PaidInput, caps mediaapi.Capabilities, item mediaapi.Model, candidate CheckedCandidateParameters) (PaidInput, error) {
+func candidateRequest(paid Paid, input PaidInput, caps mediaapi.Capabilities, item mediaapi.Model, candidate CheckedCandidateParameters, materialReady bool) (PaidInput, error) {
 	parameters := input.Parameters
 	if candidate != nil {
 		var err error
@@ -860,7 +878,7 @@ func candidateRequest(paid Paid, input PaidInput, caps mediaapi.Capabilities, it
 	}
 	next := input
 	next.Model, next.Parameters = item.ID, merged
-	normalizedParameters, inputs, err := validatePaid(paid.Rules, next, caps)
+	normalizedParameters, inputs, err := validatePaid(paid.Rules, next, caps, materialReady)
 	if err != nil {
 		return PaidInput{}, err
 	}
@@ -872,11 +890,21 @@ func candidateRequest(paid Paid, input PaidInput, caps mediaapi.Capabilities, it
 // проверка, что у SelectPaidRequest для одного кандидата, без выбора и записи. nil — примет.
 // Им интерфейс заранее выключает неподходящие модели с причиной.
 func PaidModelProblem(paid Paid, input PaidInput, caps mediaapi.Capabilities, item mediaapi.Model, candidate CandidateParameters) error {
+	return paidModelProblem(paid, input, caps, item, candidate, true)
+}
+
+// PaidModelForecast сверяет будущие слоты и параметры теми же правилами, что у заказа.
+// Пока файлы и текст не подготовлены, проверка их наличия и размеров начального кадра отложена.
+func PaidModelForecast(paid Paid, input PaidInput, caps mediaapi.Capabilities, item mediaapi.Model, candidate CandidateParameters) error {
+	return paidModelProblem(paid, input, caps, item, candidate, false)
+}
+
+func paidModelProblem(paid Paid, input PaidInput, caps mediaapi.Capabilities, item mediaapi.Model, candidate CandidateParameters, materialReady bool) error {
 	var checked CheckedCandidateParameters
 	if candidate != nil {
 		checked = func(model mediaapi.Model) (*dynvalue.Object, error) { return candidate(model), nil }
 	}
-	_, err := candidateRequest(paid, input, caps, item, checked)
+	_, err := candidateRequest(paid, input, caps, item, checked, materialReady)
 	return err
 }
 

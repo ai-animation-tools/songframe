@@ -353,13 +353,15 @@ export interface DraftInfo {
 
 /**
  * Edit — PackageEdit: исходник попытки правки готового видео из workflow.edit. From — attempt
- * (результат попытки Package) или kit (принятый комплект плана); Video — original или accepted;
+ * (результат попытки Package), kit (принятый комплект плана) или external (внешний эталон).
+ * У внешнего эталона Source пуст, MotionDirection задан только при переносе движения.
  * Source — исходный файл от проекта; StartSeconds и EndSeconds — взятый участок в секундах
  * источника, Seconds — его длина; Path — абсолютный путь вырезанного участка в попытке, если файл
  * есть; Request — что исправить, словами пользователя.
  */
 export interface Edit {
     "from": string;
+    "motionDirection"?: string;
     "package": string | null;
     "video": string;
     "source": string;

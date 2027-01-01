@@ -121,7 +121,10 @@ export function AcceptedKitPanel({
   const gallery = images.map((image, index) => ({
     imagePath: image.path,
     version: kit?.version,
-    label: texts.image({ index: index + 1, role: image.role ?? productionTexts.inputRoles[defaultRole(index, images.length)] })
+    label:
+      kit?.editSource && !kit.ownVideo
+        ? texts.editImage({ index: index + 1, role: image.role })
+        : texts.image({ index: index + 1, role: image.role ?? productionTexts.inputRoles[defaultRole(index, images.length)] })
   }));
   const openFolder = (dir: string): void => {
     window.api.shell.openPath(dir).catch((reason: unknown) => notify(describeError(reason), 'error'));
@@ -260,7 +263,9 @@ export function AcceptedKitPanel({
             ) : null}
             {kit.images.length ? (
               <Stack spacing={1}>
-                <Typography variant="subtitle2">{kit.finalSource ? productionTexts.videoDraft.inputs : texts.images}</Typography>
+                <Typography variant="subtitle2">
+                  {kit.finalSource ? productionTexts.videoDraft.inputs : kit.editSource && !kit.ownVideo ? texts.editImages : texts.images}
+                </Typography>
                 {/* Как опоры в пакете попытки: миниатюра открывает общий просмотр изображений. */}
                 <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
                   {gallery.map((image, index) => (

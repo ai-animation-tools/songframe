@@ -34,7 +34,16 @@ func (r editTestRules) RequestRules() mediaapi.RequestRules {
 		ImageSlot:  func(index int) string { return fmt.Sprintf("image_%d", index+1) },
 		Mention:    func(index int) string { return fmt.Sprintf("IMG%d", index+1) },
 		MinSeconds: 3, MaxSeconds: 10, MaxInputs: 4,
-		Defaults: []mediaapi.ParameterDefault{{Name: "aspect_ratio", Values: []any{"auto"}}, {Name: "single_take", Values: []any{true}}, {Name: "sound", Values: []any{false}}},
+		SDROnly: true, MinFPS: 24, MaxFPS: 60, MaxBytes: 200_000_000,
+		SoundParameters: []string{"sound"},
+		Defaults:        []mediaapi.ParameterDefault{{Name: "aspect_ratio", Values: []any{"auto"}}, {Name: "single_take", Values: []any{true}}, {Name: "sound", Values: []any{false}}},
+	}
+	rules.Video.Motion = &mediaapi.MotionRules{
+		Command: "motion_control", Models: []string{"test-motion"}, VideoSlot: "video", ImageSlot: "image",
+		DirectionParameter: "motionDirection", VideoDirection: "motion_direction", ImageDirection: "image_direction",
+		MinSeconds: 3, MaxSeconds: 30.5, ImageDirectionMaxSeconds: 10, MinShortEdge: 340, MaxLongEdge: 3850, SDROnly: true,
+		SoundParameters: []string{"keepOriginalSound"},
+		Defaults:        []mediaapi.ParameterDefault{{Name: "keepOriginalSound", Values: []any{false}}},
 	}
 	return rules
 }
@@ -45,6 +54,8 @@ const editCaps = `{"reports":[` +
 	`{"command":"edit_video","models":{"test-edit":{"arguments":{"duration":{"allowed":["3","4","5","6","7","8","9","10"]},"resolution":{"allowed":["720p","1080p"]},"aspect_ratio":{"allowed":["auto","16:9"]},"single_take":{"allowed":["true","false"]},"sound":{"allowed":["true","false"]}},` +
 	`"slots":{"video_1":{},"image_1":{},"image_2":{},"image_3":{},"image_4":{}},"limits":{}},` +
 	`"test-other":{"arguments":{"duration":{"allowed":["5"]}},"slots":{"video_1":{}},"limits":{}}}},` +
+	`{"command":"motion_control","models":{"test-motion":{"arguments":{"resolution":{"allowed":["720p","1080p"]},"motionDirection":{"allowed":["motion_direction","image_direction"]},"keepOriginalSound":{"allowed":["true","false"]}},` +
+	`"slots":{"video":{"required":true},"image":{"required":true}},"limits":{}}}},` +
 	`{"command":"image_to_video","models":{"test-cheap":{"arguments":{"duration":{"allowed":["9","10"]},"resolution":{"allowed":["1080p"]}},"slots":{"first_image":{"required":true},"tail_image":{}},"limits":{}}}}],"problems":[]}`
 
 // editFPS и editFrames — частота и длина исходника в тестах: 12 с при 30 кадрах/с.
@@ -79,10 +90,21 @@ func editWorkflow(t *testing.T, run *goldenRun) *Workflow {
 		VideoMedia:         func(provider string) (*providers.PaidMedia, bool) { return video, provider == mediatest.ID },
 		ExtractFrame:       pngExtractFrame,
 		ProbeVideo: func(_ context.Context, path string) (EditProbe, error) {
-			if !dynvalue.Exists(path) {
-				return EditProbe{}, os.ErrNotExist
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return EditProbe{}, err
 			}
-			return EditProbe{Seconds: 12, FrameRate: "30/1", FPS: editFPS, Frames: editFrames}, nil
+			probe := EditProbe{Seconds: 12, FrameRate: "30/1", FPS: editFPS, Frames: editFrames, Width: 1280, Height: 720}
+			if filepath.Base(filepath.Dir(path)) == "edit" {
+				_, bounds, _ := strings.Cut(string(data), ":")
+				var first, last int
+				if _, err := fmt.Sscanf(bounds, "%d-%d", &first, &last); err != nil {
+					return EditProbe{}, err
+				}
+				probe.Frames = last - first
+				probe.Seconds = float64(probe.Frames) / probe.FPS
+			}
+			return probe, nil
 		},
 		CutVideo: func(_ context.Context, source, target string, first, last int) error {
 			if err := os.MkdirAll(filepath.Dir(target), 0o777); err != nil {

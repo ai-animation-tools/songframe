@@ -331,6 +331,13 @@ func (w *Workflow) ExpectedLookModel(ctx context.Context, project string, method
 	return model, err
 }
 
+// ExpectedLookModelForChoice — модель и предел образов для выбранного режиссёром способа
+// съёмки. Без выбранной модели действуют приоритеты проекта.
+func (w *Workflow) ExpectedLookModelForChoice(ctx context.Context, project, method, shootingModel string) (LookModel, error) {
+	model, _, err := w.lookModelForChoice(ctx, project, method, dynvalue.Trim(shootingModel), false)
+	return model, err
+}
+
 // expectedLookModel — ExpectedLookModel и провайдер видео, по которому она выбрана; провайдер
 // nil, если модель образы не примет. У попытки по референсам и правки модель — первая модель
 // режима, предпочтение проекта (модель запроса по опорам) не действует.
@@ -341,6 +348,10 @@ func (w *Workflow) expectedLookModel(ctx context.Context, project string, method
 // lookModel выбирает модель одним правилом: при local читает только память владельца
 // каталога. Неизвестные объявления после перезапуска не доказывают свежесть предложения.
 func (w *Workflow) lookModel(ctx context.Context, project string, method string, local bool) (LookModel, *providers.PaidMedia, error) {
+	return w.lookModelForChoice(ctx, project, method, "", local)
+}
+
+func (w *Workflow) lookModelForChoice(ctx context.Context, project, method, shootingModel string, local bool) (LookModel, *providers.PaidMedia, error) {
 	empty := LookModel{Kinds: []string{}}
 	settings, err := videoSettings(project)
 	if err != nil {
@@ -383,7 +394,8 @@ func (w *Workflow) lookModel(ctx context.Context, project string, method string,
 	}
 	candidates := []mediaapi.Model{}
 	for _, item := range caps.Models {
-		if item.Command == command && (!mode || slices.Contains(models, item.ID)) {
+		if item.Command == command && (!mode || slices.Contains(models, item.ID)) &&
+			(shootingModel == "" || shootingModel == item.ID) {
 			candidates = append(candidates, item)
 		}
 	}
@@ -398,7 +410,7 @@ func (w *Workflow) lookModel(ctx context.Context, project string, method string,
 	_, supported := media.SavedLooks()
 	// Модель проекта без образов не лишает героев облика: метки в видеопромпте переведут сборку
 	// запроса на модель с образами (lookModelDraft), поэтому ожидается первая такая модель.
-	if looksLimit(chosen.Appearance, supported) == 0 {
+	if shootingModel == "" && looksLimit(chosen.Appearance, supported) == 0 {
 		if index := slices.IndexFunc(candidates, func(item mediaapi.Model) bool { return looksLimit(item.Appearance, supported) > 0 }); index >= 0 {
 			chosen = candidates[index]
 		}

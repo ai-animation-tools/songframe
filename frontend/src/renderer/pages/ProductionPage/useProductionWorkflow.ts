@@ -255,7 +255,7 @@ export function useProductionWorkflow(project: string, shot: string, packageDir:
      * Свой текст без агента применяется как предложение; approve — Go принимает его той же операцией: автор своего текста — сам
      * пользователь. method — способ новой попытки, которую создаёт своё описание.
      */
-    saveOwn: (text: ProductionOwnText & { method?: ProductionWorkflowRetry['method']; approve?: boolean }): Promise<boolean> =>
+    saveOwn: (text: ProductionOwnText & { method?: ProductionWorkflowRetry['method']; approve?: boolean; shootingModel?: string }): Promise<boolean> =>
       execute(() => window.api.productionWorkflow.saveOwn({ project, shot, packageDir, ...text }), true, productionTexts.useProductionWorkflow.ownSaved),
     /** Исправления из отказа агента записываются в сценарий; новое описание запускает панель. */
     fixScenario: () =>

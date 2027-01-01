@@ -186,7 +186,7 @@ func (w *Workflow) methodChoice(c *Context, input StartInput) error {
 
 // referenceLimit — сколько картинок принимает первая модель режима по её слотам в объявлениях
 // команды режима (reports); без объявления — defaultReferenceLimit.
-func referenceLimit(rules *mediaapi.ReferenceRules, reports []providers.CatalogReport) int {
+func referenceLimit(rules *mediaapi.ReferenceRules, reports []providers.CatalogReport, shootingModel string) int {
 	if rules == nil {
 		return 0
 	}
@@ -194,7 +194,11 @@ func referenceLimit(rules *mediaapi.ReferenceRules, reports []providers.CatalogR
 		if report.Command != rules.Command || report.Models == nil {
 			continue
 		}
-		for _, id := range rules.Models {
+		models := rules.Models
+		if slices.Contains(models, shootingModel) {
+			models = append([]string{shootingModel}, models...)
+		}
+		for _, id := range models {
 			slots, _ := dynvalue.Get(report.Models.Value(id), "slots").(*dynvalue.Object)
 			count := 0
 			for slots != nil && slots.Has(rules.ImageSlot(count)) {

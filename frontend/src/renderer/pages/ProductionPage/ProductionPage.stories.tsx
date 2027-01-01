@@ -3285,6 +3285,139 @@ export const ReferencesMethodChoice: Story = {
   }
 };
 
+export const VideoGuideMotion: Story = {
+  tags: ['ci'],
+  name: 'Видео-эталон · отмена, перенос по фото и свой промпт до согласия на оплату',
+  parameters: { songframe: options({ videoGuide: true }, '/project/production?shot=M04') },
+  play: async (context) => {
+    const guide = texts.videoGuide;
+    const screen = screenOf(context);
+    await shotHeading(context, 'M04');
+    const step = () => within(planStep(context, 'description'));
+    await userEvent.click(await step().findByRole('radio', { name: new RegExp(texts.referencesMethod.videoGuide) }, POLL_TIMEOUT));
+    await expect(step().getByRole('button', { name: texts.ownVideo.open })).toBeVisible();
+    const open = async () => {
+      await userEvent.click(step().getByRole('button', { name: guide.configure }));
+      return within(await screen.findByRole('dialog', { name: guide.title({ shot: 'M04' }) }));
+    };
+    let dialog = await open();
+    await userEvent.click(dialog.getByRole('radio', { name: new RegExp(guide.replace) }));
+    await userEvent.click(dialog.getByRole('button', { name: guide.pickVideo }));
+    await expect(await dialog.findByLabelText(guide.videoTitle)).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(counts(context)).toHaveTextContent('Правок: нет.');
+
+    dialog = await open();
+    await expect(dialog.queryByLabelText(guide.videoTitle)).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('radio', { name: new RegExp(guide.motion) }));
+    await expect(dialog.getByRole('radio', { name: guide.motionDirection })).toBeChecked();
+    await userEvent.click(dialog.getByRole('radio', { name: guide.imageDirection }));
+    await userEvent.click(dialog.getByRole('button', { name: guide.pickVideo }));
+    await expect(await dialog.findByText(guide.metadata({ seconds: '12', fps: '24' }))).toBeVisible();
+    const end = dialog.getByRole('spinbutton', { name: texts.editVideo.segment.end });
+    await expect(end).toHaveValue(10);
+    await userEvent.clear(end);
+    await userEvent.type(end, '4');
+    await userEvent.tab();
+    await expect(dialog.getByText(guide.shortWindow({ window: '5' }))).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: guide.pickImage }));
+    const phrase = 'Герой повторяет танец, снятый в эталоне.';
+    await userEvent.type(dialog.getByRole('textbox', { name: guide.instruction }), phrase);
+    await userEvent.click(dialog.getByRole('button', { name: guide.next }));
+    await waitFor(() => expect(counts(context)).toHaveTextContent('image_direction 0–4 с, картинок 1, образов 0'), POLL_TIMEOUT);
+    await expect(planStep(context, 'description')).toBeNull();
+    const prompt = within(planStep(context, 'prompt'));
+    await expect(await prompt.findByRole('button', { name: texts.productionWorkflowPanel.continuePrompt }, POLL_TIMEOUT)).toBeEnabled();
+    await userEvent.click(prompt.getByRole('button', { name: texts.ownDescriptionDialog.writeOwn }));
+    dialog = within(await screen.findByRole('dialog', { name: texts.ownPromptDialog.title({ shot: 'M04' }) }));
+    await expect(dialog.getByRole('textbox', { name: texts.ownPromptDialog.prompt })).toHaveValue(phrase);
+    await expect(dialog.queryByText(texts.ownPromptDialog.marks.heading)).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: texts.ownDescriptionDialog.save }));
+    const request = within(planStep(context, 'request'));
+    await userEvent.click(await request.findByRole('button', { name: texts.productionWorkflowPanel.prepareRequest }, POLL_TIMEOUT));
+    const payment = await paymentDialog(context);
+    await expect(payment.getByLabelText(guide.segment)).toBeVisible();
+    await expect(payment.getByLabelText(guide.segment)).toHaveAttribute('src', expect.stringContaining('media/story-video.mp4?v='));
+    await expect(payment.getByRole('img')).toBeVisible();
+    await expect(payment.getByText(phrase)).toBeInTheDocument();
+    await expect(payment.getByText(/motion_control.+test-motion/)).toBeInTheDocument();
+    await expect(payment.getByText(/image_direction/)).toBeInTheDocument();
+  }
+};
+
+export const ShootingAdvice: Story = {
+  tags: ['ci'],
+  name: 'Способ и модель · отмена, отклонение и применение совета, ручная смена модели',
+  parameters: {
+    songframe: options(
+      {
+        references: true,
+        shooting: {
+          holdFirst: true,
+          options: [
+            { id: 'keyframes:fast', method: 'keyframes', model: 'test-video-fast', condition: 'Модель принимает две опоры.', unavailable: '' },
+            { id: 'references:pro', method: 'references', model: 'test-video-pro', condition: 'Требуется фото локации.', unavailable: '' },
+            { id: 'references:fast', method: 'references', model: 'test-video-fast', condition: 'Принимает до трёх фото.', unavailable: '' },
+            { id: 'references:short', method: 'references', model: 'test-video-short', condition: '', unavailable: 'Не хватает длительности для окна песни.' }
+          ],
+          report: {
+            optionId: 'references:pro',
+            reason: 'При свободной камере проще показать объём комнаты по нескольким ракурсам.',
+            warning: 'Точный стык с предыдущим планом может потребовать ручной подгонки.',
+            alternative: { optionId: 'keyframes:fast', reason: 'Подойдёт, если важнее точно повторить первый кадр.' }
+          }
+        }
+      },
+      '/project/production?shot=M04'
+    )
+  },
+  play: async (context) => {
+    const choice = texts.shootingChoice;
+    const screen = screenOf(context);
+    await shotHeading(context, 'M04');
+    const step = () => within(planStep(context, 'description'));
+    const model = () => step().getByRole('combobox', { name: choice.model });
+    const ask = async () => {
+      await userEvent.click(await step().findByRole('button', { name: choice.ask }, POLL_TIMEOUT));
+      const confirm = within(await screen.findByRole('dialog', { name: choice.confirmTitle }));
+      await userEvent.click(confirm.getByRole('button', { name: choice.ask }));
+    };
+    await expect(await step().findByRole('combobox', { name: choice.model })).toHaveTextContent(choice.auto);
+    await expect(counts(context)).toHaveTextContent('Запусков агента: нет.');
+    await ask();
+    await userEvent.click(await step().findByRole('button', { name: choice.stop }));
+    await expect(await step().findByText(choice.stopped)).toBeVisible();
+    await ask();
+    await expect(await step().findByText(choice.recommendation, {}, POLL_TIMEOUT)).toBeVisible();
+    await expect(step().getByText(/Точный стык/)).toBeVisible();
+    await expect(step().getByText(/Подойдёт, если важнее/)).toBeVisible();
+    await userEvent.click(step().getByRole('button', { name: choice.dismiss }));
+    await expect(model()).toHaveTextContent(choice.auto);
+    await expect(step().getByRole('radio', { name: new RegExp(texts.referencesMethod.keyframes) })).toBeChecked();
+    await ask();
+    await userEvent.click(await step().findByRole('button', { name: choice.apply }, POLL_TIMEOUT));
+    await expect(step().getByRole('radio', { name: new RegExp(texts.referencesMethod.references) })).toBeChecked();
+    await expect(model()).toHaveTextContent('test-video-pro');
+    await expect(step().getByText(choice.applied)).toBeVisible();
+    await expect(step().getByText('Требуется фото локации.')).toBeVisible();
+    await userEvent.click(model());
+    await expect(screen.getByRole('option', { name: /test-video-short.+Не хватает длительности/ })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(screen.getByRole('option', { name: /test-video-fast/ }));
+    await expect(model()).toHaveTextContent('test-video-fast');
+    await expect(step().queryByText(choice.applied)).not.toBeInTheDocument();
+    await userEvent.click(step().getByRole('button', { name: texts.productionWorkflowPanel.prepare }));
+    await waitFor(() => expect(screen.getByTestId('production-last-start')).toHaveTextContent('"shootingModel":"test-video-fast"'), POLL_TIMEOUT);
+    await expect(counts(context)).toHaveTextContent('Запусков агента: prepare:references.');
+    await userEvent.click(screen.getByText('M01', { selector: 'p' }));
+    await shotHeading(context, 'M01');
+    await userEvent.click(screen.getByText('M04', { selector: 'p' }));
+    await shotHeading(context, 'M04');
+    await expect(await step().findByRole('combobox', { name: choice.model }, POLL_TIMEOUT)).toHaveTextContent(choice.auto);
+    await expect(step().getByRole('radio', { name: new RegExp(texts.referencesMethod.keyframes) })).toBeChecked();
+  }
+};
+
 /** Своё описание по референсам: вместо плана опор — картинки запроса; попытка создаётся способом «По референсам». */
 export const ReferencesOwnDescription: Story = {
   tags: ['ci'],
@@ -4403,5 +4536,21 @@ export const SheetWorkspaceReady: Story = {
     await click(sheetTexts.useRegions);
     await expect(await step.findByRole('textbox', { name: sheetTexts.panelRole(3) }, POLL_TIMEOUT)).toBeVisible();
     await expect(counts(context)).toHaveTextContent('Запусков агента: нет.');
+  }
+};
+
+export const WaitingForVideoLink: Story = {
+  name: 'Получение видео · ожидание ссылки без обещания версии без логотипа',
+  parameters: {
+    songframe: options({
+      shots: () => baseShots({ attention: null, packages: [receivingPackage('watermark_free_pending')] })
+    })
+  },
+  play: async (context) => {
+    await screenOf(context).findByText(steps.now({ text: steps.receiveResult }), {}, POLL_TIMEOUT);
+    const request = within(planStep(context, 'request'));
+    await userEvent.click(request.getByRole('button', { name: new RegExp(steps.titles.request) }));
+    await expect(await request.findByText(/ждём ссылку на результат/)).toBeVisible();
+    await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
   }
 };

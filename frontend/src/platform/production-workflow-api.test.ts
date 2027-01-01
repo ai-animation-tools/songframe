@@ -75,6 +75,66 @@ const view = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('window.api.productionWorkflow', () => {
+  it('передаёт видео-эталон, ограничения обоих режимов и выбранную ориентацию', async () => {
+    const path = '/материалы/движение.mov';
+    const options = {
+      source: { video: 'external', path, seconds: 7, frameRate: '24/1' },
+      heroes: [],
+      windowSeconds: 8,
+      replace: { minSeconds: 3, maxSeconds: 10 },
+      motion: { minSeconds: 3, maxSeconds: 30, imageDirectionMaxSeconds: 10 }
+    };
+    const ExternalEditOptions = vi.fn(async () => options);
+    const CreateEdit = vi.fn(async () => view({ packageDir: '/клип/попытка', externalEditAvailable: true }));
+    const api = createApi(bindings({ ExternalEditOptions, CreateEdit }));
+    expect(await api.productionWorkflow.externalEditOptions('/клип', 'M01', path)).toStrictEqual(options);
+    expect(ExternalEditOptions).toHaveBeenCalledWith('/клип', 'M01', path);
+    const input = {
+      project: '/клип',
+      shot: 'M01',
+      externalPath: path,
+      motionDirection: 'image_direction' as const,
+      shootingModel: 'test-motion',
+      start: 2,
+      end: 6,
+      request: 'Герой повторяет танец.',
+      images: [{ path: '/клип/герой.png', entity: 'hero' }],
+      looks: []
+    };
+    expect(await api.productionWorkflow.createEdit(input)).toMatchObject({ packageDir: '/клип/попытка', externalEditAvailable: true });
+    expect(CreateEdit).toHaveBeenCalledWith(input);
+  });
+
+  it('передаёт прогноз и результат консультации, а выбранную модель — при создании попытки', async () => {
+    const option = { id: 'keyframes:pro', method: 'keyframes', model: 'pro', condition: 'Нужны две опоры.', unavailable: '' };
+    const choices = { options: [option], reason: '' };
+    const running = { jobId: 'advice', status: 'running', message: '', report: null };
+    const ready = {
+      ...running,
+      status: 'ready',
+      report: { optionId: option.id, reason: 'Нужен точный стык.', warning: 'Проверьте первый кадр.', alternative: null }
+    };
+    const ShootingChoices = vi.fn(async () => choices);
+    const StartShootingAdvice = vi.fn(async () => running);
+    const ShootingAdvice = vi.fn(async () => ready);
+    const Start = vi.fn(async () => view());
+    const SaveOwn = vi.fn(async () => view());
+    const api = createApi(bindings({ ShootingChoices, StartShootingAdvice, ShootingAdvice, Start, SaveOwn }));
+    const project = '/клип';
+    const shot = 'M01';
+    expect(await api.productionWorkflow.shootingChoices(project, shot)).toEqual(choices);
+    expect(await api.productionWorkflow.startShootingAdvice(project, shot)).toEqual(running);
+    expect(await api.productionWorkflow.shootingAdvice(project, shot, running.jobId)).toEqual(ready);
+    expect(ShootingChoices).toHaveBeenCalledWith(project, shot);
+    expect(StartShootingAdvice).toHaveBeenCalledWith(project, shot);
+    expect(ShootingAdvice).toHaveBeenCalledWith(project, shot, running.jobId);
+    const selection = { project, shot, method: 'keyframes' as const, shootingModel: 'pro' };
+    await api.productionWorkflow.start({ ...selection, action: 'prepare' });
+    await api.productionWorkflow.saveOwn({ ...selection, stage: 'description', description: 'Герой уходит.', requestSeconds: 5, keyframes: [] });
+    expect(Start).toHaveBeenCalledWith({ ...selection, action: 'prepare' });
+    expect(SaveOwn).toHaveBeenCalledWith(expect.objectContaining(selection));
+  });
+
   it('передаёт сохранённые параметры текстового повтора без подмены текущим выбором', async () => {
     const retry = { action: 'revise', note: '  Оставить паузу.  ', stage: 'description', keyframes: 0, looks: [], method: 'references' };
     const api = createApi(bindings({ View: async () => view({ retry }) }));

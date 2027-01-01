@@ -20,6 +20,7 @@ import {
 } from './components';
 import { EditVideoDialog } from './components/EditVideoDialog';
 import { OwnVideoDialog } from './components/OwnVideoDialog';
+import { VideoGuideDialog, type VideoGuideSetup } from './components/VideoGuideDialog';
 import type { ProductionEditInput } from '@shared/production-workflow';
 import type { ManualVideo, OwnVideoGeneration } from '@shared/types';
 import { useApp } from '../../state';
@@ -41,8 +42,10 @@ export function ProductionPage(): ReactElement {
   // Окно своего видео плана: план, идёт ли запуск загрузки и отказ Go при последней попытке.
   // replaceDir — замена видео, загруженного вручную в эту попытку, а не новая попытка своего видео.
   const [ownVideo, setOwnVideo] = useState<{ shot: string; busy: boolean; error: string | null; replaceDir?: string } | null>(null);
-  // Окно «Исправить деталь»: план, попытка с результатом (пусто — принятый комплект), запуск создания и отказ Go.
-  const [editVideo, setEditVideo] = useState<{ shot: string; packageDir: string; busy: boolean; error: string | null } | null>(null);
+  // Окно новой попытки из видео: свой эталон, результат попытки или принятый комплект (пустой packageDir).
+  const [editVideo, setEditVideo] = useState<{ shot: string; packageDir: string; external?: VideoGuideSetup; busy: boolean; error: string | null } | null>(
+    null
+  );
   const { describeError, notify } = useApp();
   const {
     project,
@@ -172,7 +175,7 @@ export function ProductionPage(): ReactElement {
       setEditVideo((current) => (current === pendingDialog ? null : current));
       if (currentNavigation() && created.packageDir) selectPackage(created.packageDir);
       await load();
-      notify(productionTexts.editVideo.started, 'success');
+      notify(editVideo.external ? productionTexts.videoGuide.started : productionTexts.editVideo.started, 'success');
     } catch (error) {
       setEditVideo((current) => (current === pendingDialog ? { ...pendingDialog, busy: false, error: describeError(error) } : current));
     }
@@ -336,6 +339,7 @@ export function ProductionPage(): ReactElement {
                         }
                         onSpeechPrepared={load}
                         onOwnVideo={() => setOwnVideo({ shot: shot.id, busy: false, error: null })}
+                        onVideoGuide={(external) => setEditVideo({ shot: shot.id, packageDir: '', external, busy: false, error: null })}
                         onEditVideo={(packageDir) => setEditVideo({ shot: shot.id, packageDir, busy: false, error: null })}
                         onReplaceVideo={() => selectedPackage && setOwnVideo({ shot: shot.id, busy: false, error: null, replaceDir: selectedPackage.dir })}
                       />
@@ -367,7 +371,18 @@ export function ProductionPage(): ReactElement {
         />
       ) : null}
 
-      {editVideo ? (
+      {editVideo?.external ? (
+        <VideoGuideDialog
+          key={`${project}:${editVideo.shot}`}
+          project={project}
+          shot={editVideo.shot}
+          setup={editVideo.external}
+          busy={editVideo.busy}
+          error={editVideo.error}
+          onClose={() => setEditVideo(null)}
+          onCreate={(input) => void createEdit(input)}
+        />
+      ) : editVideo ? (
         <EditVideoDialog
           key={`${project}:${editVideo.shot}:${editVideo.packageDir}`}
           project={project}

@@ -170,11 +170,13 @@ function editSummary(pkg: PackageView | null): string | null {
   if (!edit) return null;
   const attemptNumber = /attempt-(\d+)$/.exec((edit.package ?? '').replaceAll('\\', '/'))?.[1];
   const from =
-    edit.from === 'attempt'
-      ? texts.editFromAttempt({ number: attemptNumber ? String(Number(attemptNumber)) : null })
-      : edit.video === 'accepted'
-        ? texts.editFromAccepted
-        : texts.editFromOriginal;
+    edit.from === 'external'
+      ? texts.editFromGuide
+      : edit.from === 'attempt'
+        ? texts.editFromAttempt({ number: attemptNumber ? String(Number(attemptNumber)) : null })
+        : edit.video === 'accepted'
+          ? texts.editFromAccepted
+          : texts.editFromOriginal;
   return texts.editSummary({
     seconds: formatEditSeconds(edit.seconds),
     from,
@@ -322,6 +324,7 @@ export function planPath(
   const byReferences = referencesAttempt(pkg);
   const bySheet = pkg ? pkg.generationMethod === 'sheet' : sheetSelected || !!workflow?.sheet;
   const byEdit = editAttempt(pkg);
+  const byVideoGuide = pkg?.edit?.from === 'external';
   // Финал заказывают по готовой работе. У него нет шагов изменения исходной постановки и промпта.
   const keys: PlanStepKey[] = pkg?.request?.finalSource
     ? ['request', 'generation', 'result']
@@ -351,7 +354,14 @@ export function planPath(
     const status: PlanStepStatus = position < index || finished ? 'done' : position === index ? 'current' : 'future';
     return {
       key,
-      title: own && key === 'request' ? texts.titles.ownVideo : manual && key === 'request' ? texts.titles.manual : texts.titles[key],
+      title:
+        own && key === 'request'
+          ? texts.titles.ownVideo
+          : manual && key === 'request'
+            ? texts.titles.manual
+            : byVideoGuide && key === 'edit'
+              ? texts.titles.videoGuide
+              : texts.titles[key],
       status,
       summary:
         status === 'future'
@@ -364,7 +374,9 @@ export function planPath(
                 : byReferences && key === 'prompt'
                   ? texts.after.promptByReferences
                   : byEdit && key === 'prompt'
-                    ? texts.after.promptByEdit
+                    ? byVideoGuide
+                      ? productionTexts.videoGuide.promptAfter
+                      : texts.after.promptByEdit
                     : texts.after[key]
           : status === 'done' || (key === 'frames' && !!pkg?.keyframes.length) || (key === 'references' && !!pkg?.references?.length)
             ? stepSummary(key, pkg, manual)

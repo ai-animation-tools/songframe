@@ -5,3 +5,4 @@ export const IMAGE_FILTER = [{ name: commonTexts.files.images, extensions: ['png
 export const TEXT_FILTER = [{ name: commonTexts.files.text, extensions: ['md', 'txt'] }];
 export const AUDIO_FILTER = [{ name: technicalTexts.files.mp3, extensions: ['mp3'] }];
 export const VIDEO_FILTER = [{ name: technicalTexts.files.mp4, extensions: ['mp4'] }];
+export const VIDEO_GUIDE_FILTER = [{ name: technicalTexts.files.videoGuide, extensions: ['mp4', 'mov', 'webm'] }];

@@ -7,14 +7,21 @@ import { productionTexts } from '@shared/texts/production';
  * следующее действие — в текущем шаге. Предложение решается целиком в окне сравнения; на самом
  * шаге его текст не повторяется.
  */
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Alert, Button, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
 import EditIcon from '@mui/icons-material/Edit';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import VideoFileOutlinedIcon from '@mui/icons-material/VideoFileOutlined';
-import type { ProductionPass, ProductionWorkflowStart, ProductionSheet } from '@shared/production-workflow';
+import type {
+  ProductionAttemptMethod,
+  ProductionPass,
+  ProductionShootingChoices,
+  ProductionShootingOption,
+  ProductionWorkflowStart,
+  ProductionSheet
+} from '@shared/production-workflow';
 import type { PackageView } from '@shared/types';
 import { DEFAULT_KEYFRAME_LIMIT, keyframeLimit, mediaProviderInfo } from '@shared/media-providers';
 import { AgentButton } from '../../../components';
@@ -29,6 +36,10 @@ import { SheetEditor } from './ReferenceSheet';
 import { ReferencesMethodChoice, type AttemptMethod } from './ReferencesMethodChoice';
 import { LinkedText } from '../../../components/LinkedText';
 import { BUSY_REASON } from '../constants';
+import { useApp } from '../../../state';
+import { ShootingAdvicePanel } from './ShootingAdvicePanel';
+import { ShootingModelChoice, shootingModelProblem } from './ShootingModelChoice';
+import type { VideoGuideSetup } from './VideoGuideDialog';
 
 /** Подпись следующего прохода агента: кнопка называет шаг, а не «продолжить». */
 const CONTINUE_LABELS: Partial<Record<ProductionPass, string>> = {
@@ -75,6 +86,7 @@ export function ProductionWorkflowPanel({
   onReviseProposal,
   onWriteOwn,
   onOwnVideo,
+  onVideoGuide,
   onBeforePrepare,
   descriptionReason,
   defaultMethod,
@@ -104,14 +116,16 @@ export function ProductionWorkflowPanel({
    * Свой текст без агента: описание для плана без попытки (рядом с «Подготовить описание»; method — выбранный способ новой
    * попытки) или видеопромпт, когда следующий этап попытки — промпт (рядом с его подготовкой агентом).
    */
-  onWriteOwn?(method?: AttemptMethod, sheet?: ProductionSheet): void;
+  onWriteOwn?(method?: ProductionAttemptMethod, sheet?: ProductionSheet, shootingModel?: string): void;
   /** Своё готовое видео плана без описания, опор и промпта: рядом с подготовкой описания у плана без попытки. */
   onOwnVideo?(): void;
+  /** Открыть окно видео-эталона для новой попытки. */
+  onVideoGuide?(setup: VideoGuideSetup): void;
   /**
    * Проверка перед подготовкой описания агентом (сохранённые образы героев): вызывает proceed сразу или после ответа;
    * looks — выбранные герои с образами, если образов больше, чем примет модель; references — выбран способ «По референсам».
    */
-  onBeforePrepare?(proceed: (looks?: string[]) => void, references: boolean): void;
+  onBeforePrepare?(proceed: (looks?: string[]) => void, references: boolean, shootingModel?: string): void;
   /** Почему описание сейчас не начинается (идёт проверка перед ним); null — можно. */
   descriptionReason?: string | null;
   /** Способ последней попытки плана: с него начинается выбор способа новой попытки; нет — по опорам. */
@@ -132,6 +146,11 @@ export function ProductionWorkflowPanel({
   const [confirmFrameRetry, setConfirmFrameRetry] = useState(false);
   const [validation, setValidation] = useState<string | null>(null);
   const view = workflow.view;
+  const { describeError } = useApp();
+  const proposal = view?.proposal;
+  // К выбору съёмки возвращаемся, когда у предыдущего предложения уже нечего решать.
+  const reviewable = !!proposal && proposal.status !== 'running' && proposal.status !== 'applied';
+  const canAct = !!view && !view.paid && !questionOpen && !view.job?.status.match(/running/) && !reviewable;
   const problems = view?.problems.filter((problem) => problem !== shownProblem);
   const busy = workflow.busy || packageBusy;
   const framesStage = view?.proposal?.stage === 'frames';
@@ -148,14 +167,47 @@ export function ProductionWorkflowPanel({
   // Способ новой попытки выбирается до описания среди доступных для плана вариантов.
   const [methodChoice, setMethodChoice] = useState<AttemptMethod | null>(null);
   const selected = methodChoice ?? defaultMethod;
-  const method: AttemptMethod =
+  const method: ProductionAttemptMethod =
     selected === 'sheet' && view?.sheetAvailable ? 'sheet' : selected === 'references' && view?.referencesAvailable ? 'references' : 'keyframes';
+  const byVideoGuide = selected === 'videoGuide' && !!view?.externalEditAvailable && !!onVideoGuide;
+  const [chosenModel, setChosenModel] = useState<Pick<ProductionShootingOption, 'method' | 'model'> | null>(null);
+  const [appliedAdvice, setAppliedAdvice] = useState(false);
+  const [choices, setChoices] = useState<ProductionShootingChoices | null>(null);
+  const [choicesError, setChoicesError] = useState<string | null>(null);
+  const [catalogRevision, setCatalogRevision] = useState(0);
+  const reloadChoices = useCallback(() => setCatalogRevision((revision) => revision + 1), []);
+  const checkChoices = parts.current && !packageDir && canAct && !view.staticShot && !view.derivedFrom && !view.manual && !view.singleFrame;
+  useEffect(() => {
+    if (!checkChoices || !view?.project || !view.shot) return;
+    let active = true;
+    window.api.productionWorkflow.shootingChoices(view.project, view.shot).then(
+      (loaded) => {
+        if (!active) return;
+        setChoices(loaded);
+        setChoicesError(null);
+      },
+      (error: unknown) => active && setChoicesError(describeError(error))
+    );
+    return () => {
+      active = false;
+    };
+  }, [checkChoices, view?.project, view?.shot, view?.videoProvider, catalogRevision, describeError]);
+  const shootingOptions = choices?.options ?? [];
+  const shootingModel = !byVideoGuide && chosenModel?.method === method ? chosenModel.model : '';
+  const selectionProblem = shootingModelProblem(shootingOptions, method, shootingModel);
   const [sheetDraft, setSheetDraft] = useState<ProductionSheet>({ path: '', notes: '' });
   const sheet = method === 'sheet' ? sheetDraft : undefined;
-  const prepareReason = descriptionReason ?? (sheet && !sheet.path ? productionTexts.sheet.required : null);
+  const prepareReason = descriptionReason ?? selectionProblem ?? (sheet && !sheet.path ? productionTexts.sheet.required : null);
   const chooseMethod = (method: AttemptMethod): void => {
     setMethodChoice(method);
+    setChosenModel(null);
+    setAppliedAdvice(false);
     onMethodChange?.(method);
+  };
+  const applyShootingAdvice = ({ method, model }: ProductionShootingOption): void => {
+    chooseMethod(method === 'replace' || method === 'motion' ? 'videoGuide' : method);
+    setChosenModel({ method, model });
+    setAppliedAdvice(true);
   };
   const byReferences = method === 'references';
   // Плану из опор видео не генерируется: предел провайдера видео к нему не относится. Одна опора — неподвижный
@@ -185,19 +237,16 @@ export function ProductionWorkflowPanel({
       keyframes: action === 'prepare' && !view?.singleFrame && method === 'keyframes' ? Math.min(keyframes, limit) : undefined,
       looks,
       method: action === 'prepare' && (view?.referencesAvailable || sheet) ? method : undefined,
-      sheet: action === 'prepare' ? sheet : undefined
+      sheet: action === 'prepare' ? sheet : undefined,
+      ...(action === 'prepare' && !packageDir && shootingModel ? { shootingModel } : {})
     });
   };
-  const proposal = view?.proposal;
   const reviseStage = view?.reviseStage ?? undefined;
   // Сервер разрешает исправить описание при устаревшем кадре источника, даже если
   // следующий шаг — промпт или ещё открыт вопрос. Иначе путь исправления исчезнет из панели.
   const descriptionRevision = reviseStage === 'description';
-  // Кнопка просмотра есть только у законченного ответа: идущее задание и применённое предложение нечего решать.
-  const reviewable = !!proposal && proposal.status !== 'running' && proposal.status !== 'applied';
   // Опора агента применяется сама; окно нужно, только если применить её нельзя.
   const quietFrames = proposal?.stage === 'frames' && proposal.status === 'ready' && !proposal.stale && !workflow.error;
-  const canAct = !!view && !view.paid && !questionOpen && !view.job?.status.match(/running/) && !reviewable;
   const requestNext = view?.nextStage === 'request';
   const continueLabel = view?.nextStage ? CONTINUE_LABELS[view.nextStage] : undefined;
   const reason = busy ? BUSY_REASON : !packageDir ? view?.reasons.prepare : view?.reasons.continue;
@@ -231,7 +280,7 @@ export function ProductionWorkflowPanel({
               void workflow.start(view.retry);
             } else if (!packageDir && (view.proposal?.stage === 'description' || view.canPrepare)) {
               // У прежнего предложения нет снимка: сначала обычный выбор образов, затем новый запуск.
-              if (onBeforePrepare) onBeforePrepare((looks) => void start('prepare', looks), byReferences);
+              if (onBeforePrepare) onBeforePrepare((looks) => void start('prepare', looks), byReferences, shootingModel || undefined);
               else void start('prepare');
             } else void start(view.canContinue ? 'continue' : 'revise');
           }}
@@ -366,14 +415,57 @@ export function ProductionWorkflowPanel({
             </Stack>
           ) : (
             <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
-              {view?.referencesAvailable || view?.sheetAvailable || view?.sheetReason ? (
-                <ReferencesMethodChoice view={view} method={method} disabled={busy} onChange={chooseMethod} />
+              {view?.referencesAvailable || view?.sheetAvailable || view?.sheetReason || view?.externalEditAvailable || view?.externalEditUnavailableReason ? (
+                <ReferencesMethodChoice
+                  view={view}
+                  method={byVideoGuide ? 'videoGuide' : method}
+                  disabled={busy || !!descriptionReason}
+                  onChange={chooseMethod}
+                />
+              ) : null}
+              {checkChoices ? (
+                <>
+                  {!choices && !choicesError ? (
+                    <Typography role="status" variant="body2" color="text.secondary">
+                      {productionTexts.shootingChoice.loading}
+                    </Typography>
+                  ) : null}
+                  {choicesError ? <Alert severity="warning">{productionTexts.shootingChoice.choiceError({ reason: choicesError })}</Alert> : null}
+                  {choices?.reason && choices.reason !== reason && !view?.problems.includes(choices.reason) ? (
+                    <Typography variant="body2" color="text.secondary">
+                      {choices.reason}
+                    </Typography>
+                  ) : null}
+                  {byVideoGuide ? null : (
+                    <ShootingModelChoice
+                      options={shootingOptions}
+                      method={method}
+                      value={shootingModel}
+                      disabled={busy || !!descriptionReason}
+                      onChange={(model) => {
+                        setChosenModel(model ? { method, model } : null);
+                        setAppliedAdvice(false);
+                      }}
+                    />
+                  )}
+                  {view && shootingOptions.length ? (
+                    <ShootingAdvicePanel
+                      project={view.project}
+                      shot={view.shot}
+                      options={shootingOptions}
+                      busy={busy || !!descriptionReason}
+                      applied={appliedAdvice && !selectionProblem}
+                      onReloadChoices={reloadChoices}
+                      onApply={applyShootingAdvice}
+                    />
+                  ) : null}
+                </>
               ) : null}
               {sheet && view ? (
                 <SheetEditor project={view.project} shot={view.shot} shotFrames={shotFrames} sheet={sheet} busy={busy} onChange={setSheetDraft} />
               ) : null}
               <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                {method !== 'keyframes' ? null : (
+                {method !== 'keyframes' || byVideoGuide ? null : (
                   <TextField
                     select
                     size="small"
@@ -397,16 +489,38 @@ export function ProductionWorkflowPanel({
                     ))}
                   </TextField>
                 )}
-                <AgentButton
-                  variant="contained"
-                  disabled={primaryDisabled || !!prepareReason}
-                  disabledReason={prepareReason ?? reason ?? productionTexts.productionWorkflowPanel.loadingReason}
-                  title={sheet ? productionTexts.sheet.prepareHint : productionTexts.productionWorkflowPanel.prepareHint}
-                  onClick={() => (onBeforePrepare && !sheet ? onBeforePrepare((looks) => void start('prepare', looks), byReferences) : void start('prepare'))}
-                >
-                  {productionTexts.productionWorkflowPanel.prepare}
-                </AgentButton>
-                {onWriteOwn ? (
+                {byVideoGuide ? (
+                  <ActionButton
+                    variant="contained"
+                    startIcon={<VideoFileOutlinedIcon />}
+                    disabled={busy}
+                    disabledReason={BUSY_REASON}
+                    onClick={() => {
+                      const guideMode = chosenModel?.method;
+                      onVideoGuide?.({
+                        options: shootingOptions,
+                        ...(guideMode === 'replace' || guideMode === 'motion' ? { mode: guideMode, model: chosenModel?.model } : {})
+                      });
+                    }}
+                  >
+                    {productionTexts.videoGuide.configure}
+                  </ActionButton>
+                ) : (
+                  <AgentButton
+                    variant="contained"
+                    disabled={primaryDisabled || !!prepareReason}
+                    disabledReason={prepareReason ?? reason ?? productionTexts.productionWorkflowPanel.loadingReason}
+                    title={sheet ? productionTexts.sheet.prepareHint : productionTexts.productionWorkflowPanel.prepareHint}
+                    onClick={() =>
+                      onBeforePrepare && !sheet
+                        ? onBeforePrepare((looks) => void start('prepare', looks), byReferences, shootingModel || undefined)
+                        : void start('prepare')
+                    }
+                  >
+                    {productionTexts.productionWorkflowPanel.prepare}
+                  </AgentButton>
+                )}
+                {onWriteOwn && !byVideoGuide ? (
                   // Своё описание не требует агента: доступно при той же готовности плана, что и подготовка.
                   <ActionButton
                     startIcon={<EditNoteIcon />}
@@ -419,7 +533,7 @@ export function ProductionWorkflowPanel({
                     }
                     disabled={busy || !view?.canPrepare || !!prepareReason}
                     disabledReason={busy ? BUSY_REASON : (prepareReason ?? view?.reasons.prepare ?? productionTexts.productionWorkflowPanel.loadingReason)}
-                    onClick={() => onWriteOwn(method, sheet)}
+                    onClick={() => onWriteOwn(method, sheet, shootingModel || undefined)}
                   >
                     {productionTexts.ownDescriptionDialog.writeOwn}
                   </ActionButton>
@@ -444,7 +558,7 @@ export function ProductionWorkflowPanel({
               {productionTexts.productionWorkflowPanel.instructionOpen}
             </Button>
           ) : null}
-          {primaryDisabled && !busy && reason && !view?.problems.includes(reason) ? (
+          {primaryDisabled && !byVideoGuide && !busy && reason && !view?.problems.includes(reason) ? (
             <Typography variant="caption" color="text.secondary">
               <LinkedText text={reason} />
             </Typography>

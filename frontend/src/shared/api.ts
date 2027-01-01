@@ -8,11 +8,14 @@ import type { AgentAccountResult, AgentCheckResult, AgentEvent, AgentJob, AgentM
 import type {
   ProductionEditInput,
   ProductionEditOptions,
+  ProductionExternalEditOptions,
   ProductionFrameCandidate,
   ProductionGenerationMethod,
   ProductionOwnInput,
   ProductionRequestChange,
   ProductionRequestOptions,
+  ProductionShootingAdvice,
+  ProductionShootingChoices,
   ProductionWorkflowStart,
   ProductionWorkflowView,
   ProductionCompositionImage
@@ -199,6 +202,10 @@ export interface Api {
     referenceImages(project: string, shot: string): Promise<string[]>;
     /** Пределы правки видео и исходники: результат попытки packageDir или, при пустом, принятый комплект плана. */
     editOptions(project: string, shot: string, packageDir: string): Promise<ProductionEditOptions>;
+    externalEditOptions(project: string, shot: string, path: string): Promise<ProductionExternalEditOptions>;
+    shootingChoices(project: string, shot: string): Promise<ProductionShootingChoices>;
+    startShootingAdvice(project: string, shot: string): Promise<ProductionShootingAdvice>;
+    shootingAdvice(project: string, shot: string, jobId: string): Promise<ProductionShootingAdvice>;
     /** Новая попытка правки готового видео по окну «Исправить деталь»; платной отправки нет, вид — новой попытки. */
     createEdit(input: ProductionEditInput): Promise<ProductionWorkflowView>;
   };
@@ -305,7 +312,7 @@ export interface Api {
      * попытки: 'references' («По референсам») или 'edit' (правка видео) — модель и предел образов берутся из его режима;
      * без способа — по опорам.
      */
-    shot(project: string, shot: string, method?: 'references' | 'edit'): Promise<ShotLooksView>;
+    shot(project: string, shot: string, method?: 'references' | 'edit', shootingModel?: string): Promise<ShotLooksView>;
   };
   timing: {
     vocalsView(project: string): Promise<VocalPreparationView>;

@@ -15,6 +15,33 @@ export interface ProductionSheet {
 /** Способ съёмки задаётся при создании попытки. */
 export type ProductionAttemptMethod = 'keyframes' | 'references' | 'sheet';
 
+export type ProductionShootingMethod = ProductionAttemptMethod | 'replace' | 'motion';
+
+export interface ProductionShootingOption {
+  id: string;
+  method: ProductionShootingMethod;
+  model: string;
+  condition: string;
+  unavailable: string;
+}
+
+export interface ProductionShootingChoices {
+  options: ProductionShootingOption[];
+  reason: string;
+}
+
+export interface ProductionShootingAdvice {
+  jobId: string;
+  status: 'running' | 'ready' | 'cancelled' | 'failed' | 'invalid' | 'interrupted';
+  message: string;
+  report: {
+    optionId: string | null;
+    reason: string;
+    warning: string | null;
+    alternative: { optionId: string; reason: string } | null;
+  } | null;
+}
+
 export type ProductionPass = 'description' | 'frames' | 'prompt' | 'request';
 export interface ProductionFramePrompt {
   id: string;
@@ -45,6 +72,8 @@ export type ProductionOwnInput = {
   shot: string;
   packageDir?: string;
   method?: ProductionAttemptMethod;
+  /** Явный выбор модели для новой попытки. */
+  shootingModel?: string;
   /** Принять текст той же операцией Go: автор своего текста — сам пользователь, отдельного вопроса он не ждёт. */
   approve?: boolean;
 } & ProductionOwnText;
@@ -58,7 +87,7 @@ export type ProductionOwnText =
   | { stage: 'description'; description: string; requestSeconds: number; sheet: ProductionSheet }
   | { stage: 'prompt'; prompt: string };
 /** Исходник правки: original — оригинал генерации плана, accepted — принятый ролик комплекта. */
-export type ProductionEditVideo = 'original' | 'accepted';
+export type ProductionEditVideo = 'original' | 'accepted' | 'external';
 /**
  * Видео, которое можно исправить: path — абсолютный путь для плеера, seconds и frameRate — длина и частота кадров по ffprobe;
  * acceptedStart и acceptedEnd — принятый участок оригинала комплекта в секундах оригинала (нет у оригинала попытки и принятого ролика).
@@ -83,6 +112,22 @@ export interface ProductionEditOptions {
   /** Сущности «В кадре» плана: их изображения из кастинга окно предлагает картинками правки. */
   heroes: { code: string; name: string }[];
 }
+export type ProductionMotionDirection = 'motion_direction' | 'image_direction';
+
+/** Источник и допустимые режимы для выбранного внешнего файла. */
+export interface ProductionExternalEditOptions {
+  source: ProductionEditSource;
+  heroes: ProductionEditOptions['heroes'];
+  windowSeconds: number;
+  replace: ProductionExternalEditMode | null;
+  motion: (ProductionExternalEditMode & { imageDirectionMaxSeconds?: number }) | null;
+}
+
+interface ProductionExternalEditMode {
+  minSeconds: number;
+  maxSeconds: number;
+  unavailableReason?: string;
+}
 /** Картинка правки: абсолютный путь и код сущности кастинга, если это её изображение. */
 export interface ProductionEditImage {
   path: string;
@@ -98,6 +143,10 @@ export interface ProductionEditInput {
   shot: string;
   packageDir?: string;
   video?: ProductionEditVideo;
+  /** Для видео-эталона вместо исходника попытки или комплекта. Без motionDirection заменяется герой в исходной сцене. */
+  externalPath?: string;
+  motionDirection?: ProductionMotionDirection;
+  shootingModel?: string;
   start: number;
   end: number;
   request: string;
@@ -214,6 +263,8 @@ export interface ProductionWorkflowStart {
    * 'keyframes' — по опорам. Остальные действия идут способом самой попытки.
    */
   method?: ProductionAttemptMethod;
+  /** Явный выбор модели для новой попытки. */
+  shootingModel?: string;
   sheet?: ProductionSheet;
 }
 /** Исходные параметры последнего текстового запуска: повтор использует текущий контекст панели. */
@@ -294,6 +345,9 @@ export interface ProductionWorkflowView {
   sheetReason?: string;
   /** У плана есть правка готового видео («Исправить деталь»); почему сейчас нельзя — reasons.edit. */
   editAvailable?: boolean;
+  /** Условия съёмки по внешнему видео-эталону для новой попытки плана. */
+  externalEditAvailable?: boolean;
+  externalEditUnavailableReason?: string;
   /** Новую попытку плана можно сделать по референсам. */
   referencesAvailable?: boolean;
   /** Референсы попытки по референсам можно утвердить, убрать или заменить сейчас; иначе причина — reasons.references. */

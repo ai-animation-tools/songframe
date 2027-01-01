@@ -696,7 +696,15 @@ func (w *Workflow) createEdit(ctx context.Context, c *Context, input EditInput, 
 		probe.Frames = int(math.Round(probe.Seconds * probe.FPS))
 		input.End = end
 	}
-	first, last := int(math.Round(input.Start*probe.FPS)), int(math.Round(input.End*probe.FPS))
+	first := int(math.Round(input.Start * probe.FPS))
+	var last int
+	if external {
+		// На границе полукадра независимое округление конца из-за погрешности
+		// сложения может изменить длину эталона на кадр. Окно задано в кадрах плана.
+		last = first + int(math.Round(c.Window*probe.FPS))
+	} else {
+		last = int(math.Round(input.End * probe.FPS))
+	}
 	// Конец «весь ролик» у файла с переменной частотой кадров даёт по r_frame_rate номер за последним
 	// кадром: в пределах длины ролика он прижимается к числу кадров.
 	if last > probe.Frames && input.End <= probe.Seconds+1e-3 {

@@ -249,12 +249,18 @@ func TestExternalEditAgentRequest(t *testing.T) {
 			ctx := t.Context()
 			view, err := w.CreateEdit(ctx, EditInput{
 				Project: run.project, Shot: "M02", ExternalPath: video, MotionDirection: mode.direction,
-				ShootingModel: mode.model, Start: 1, End: 6.8, Request: "Поднимает руку.", Images: []EditImage{{Path: photo, Entity: "mira"}},
+				ShootingModel: mode.model, Start: 0.35, End: 6.15, Request: "Поднимает руку.", Images: []EditImage{{Path: photo, Entity: "mira"}},
 			})
 			if err != nil {
 				t.Fatal(err)
 			}
 			dir := *view.PackageDir
+			// На середине между кадрами 10 и 11 начало округляется до 11.
+			// План занимает 174 кадра, поэтому кадр 185 уже не входит в участок.
+			record := workflowOf(t, run, dir).Value("edit")
+			if dynvalue.Get(record, "start_frame") != float64(11) || dynvalue.Get(record, "end_frame") != float64(185) {
+				t.Fatalf("границы видео-эталона: %s", dynvalue.Stringify(record))
+			}
 			if err := os.RemoveAll(inputDir); err != nil {
 				t.Fatal(err)
 			}

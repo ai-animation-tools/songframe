@@ -25,8 +25,22 @@ describe('своё описание плана', () => {
     const sheet = { path: '/mock/лист.png', notes: 'Справа — герой.' };
     const input = initialDraft({ description: 'Герой уходит.', requestSeconds: null, window: 5.5, manual: false, framePrompts: [], sheet });
     expect(input.frames).toEqual([]);
+    expect(input.requestSeconds).toBe('7');
+    expect(draftProblem({ ...input, requestSeconds: '1' }, 0)).toBe(texts.sheetSecondsInvalid);
     expect(draftProblem(input, 0)).toBeNull();
     expect(ownText(input)).toEqual({ stage: 'description', description: input.description, requestSeconds: 6, sheet });
+  });
+
+  it.each([4.1, 4.9, 5, 5.8])('добавляет секунду только к заказу по листу при окне %s с', (window) => {
+    const source = { description: 'Ворота открываются.', requestSeconds: null, framePrompts: [], manual: false, window };
+    const sheet = { path: '/mock/sheet.png', notes: '' };
+    const base = window < 5 ? '5' : '6';
+    expect(initialDraft(source).requestSeconds).toBe(base);
+    expect(initialDraft({ ...source, references: [] }).requestSeconds).toBe(base);
+    const draft = initialDraft({ ...source, sheet });
+    expect(draft.requestSeconds).toBe(window < 5 ? '6' : '7');
+    const saved = ownText(draft);
+    expect(initialDraft({ ...source, sheet, requestSeconds: saved.requestSeconds }).requestSeconds).toBe(draft.requestSeconds);
   });
 
   it('выводит ID, роли и границы опор из порядка', () => {

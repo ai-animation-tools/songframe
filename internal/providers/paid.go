@@ -229,6 +229,8 @@ type PaidInputItem struct {
 // граница сверх правила окна (речевой план: минимальная длина звукового входа); nil — нет.
 type DurationConstraint struct {
 	WindowSeconds float64
+	// ExtraSeconds добавляются после выбора ближайшей длительности по правилу проекта.
+	ExtraSeconds float64
 	// Rule — DurationRule контракта: exact_window, min_supported_not_less_than_window или
 	// min_supported_greater_than_window.
 	Rule       string
@@ -680,11 +682,16 @@ func validatePaid(rules mediaapi.RequestRules, input PaidInput, caps mediaapi.Ca
 				}
 			}
 		}
-		// Согласованную длительность не уменьшаем ради модели; правило проверяем для каждого кандидата.
-		if len(supported) == 0 || dynvalue.ToNumber(parameters.Value("duration")) != slices.Min(supported) {
+		// Полную длительность уже сверили с allowed. Для разреженной сетки
+		// проверяем отдельно исходный расчёт до добавления запаса.
+		base := parameters.Value("duration")
+		if constraint.ExtraSeconds != 0 {
+			base = dynvalue.ToNumber(base) - constraint.ExtraSeconds
+		}
+		if len(supported) == 0 || dynvalue.ToNumber(base) != slices.Min(supported) {
 			return nil, nil, &DurationMismatchError{
-				Duration: dynvalue.ToNumber(parameters.Value("duration")), Allowed: all, Fitting: supported,
-				message: textDurationMismatch(dynvalue.JSONText(parameters.Value("duration")), constraint.Rule, constraint.WindowSeconds, constraint.MinSeconds, supported),
+				Duration: dynvalue.ToNumber(base), Allowed: all, Fitting: supported,
+				message: textDurationMismatch(dynvalue.JSONText(base), constraint.Rule, constraint.WindowSeconds, constraint.MinSeconds, supported),
 			}
 		}
 	}

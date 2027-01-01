@@ -12,7 +12,17 @@ import { PackageResume } from './components/PackageResume';
 import { productionTexts } from '@shared/texts/production';
 import type { ProductionWorkflowView } from '@shared/production-workflow';
 import type { PackageView, ShotProduction } from '@shared/types';
-import { attemptLabel, canRetryFirstFrame, canRetryWithFrames, defaultAttempt, initialAttempt, planPath, type PlanPath, type PlanStepKey } from './planPath';
+import {
+  attemptLabel,
+  canRetryFirstFrame,
+  canRetryWithFrames,
+  defaultAttempt,
+  initialAttempt,
+  planPath,
+  requestDuration,
+  type PlanPath,
+  type PlanStepKey
+} from './planPath';
 
 // Общий доступ к сервису открыт. Кнопки здесь ограничены только состоянием самой попытки.
 vi.mock('../../state', () => ({
@@ -42,6 +52,15 @@ const view = (overrides: Partial<ProductionWorkflowView> = {}): ProductionWorkfl
 const proposal = (stage: string, status: string) => ({ id: 'p', stage, status, stale: false, after: {} }) as unknown as ProductionWorkflowView['proposal'];
 
 const texts = productionTexts.planPath;
+
+it('прогноз по листу уступает фактической длительности сохранённого запроса', () => {
+  const attempt = pkg({ generationMethod: 'sheet', timing: { request_seconds: 6 } });
+  expect(requestDuration(attempt)).toBe(7);
+  const request = deliveryPackage().request!;
+  for (const duration of [6, 7]) {
+    expect(requestDuration({ ...attempt, request: { ...request, parameters: { duration } } })).toBe(duration);
+  }
+});
 
 // Шапка и раскрытая карточка используют разные поля пути. Даже верная подсказка бесполезна, если сам шаг закрыт.
 function expectCurrent(path: PlanPath, key: PlanStepKey, hint: string, tone: PlanPath['tone'] = 'action') {

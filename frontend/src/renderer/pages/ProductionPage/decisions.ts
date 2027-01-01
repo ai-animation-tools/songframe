@@ -1,7 +1,7 @@
 import { productionTexts } from '@shared/texts/production';
 /** Черновик замечания и платное подтверждение относятся к показанному вопросу, а не ко всему плану. */
 import type { Api } from '@shared/api';
-import { attemptLabel, attemptLabelOf } from './planPath';
+import { attemptLabel, attemptLabelOf, requestDuration } from './planPath';
 import type { AcceptOptions, CleanupAttempt, JobInfo, PackageView, ProductionView, ResultMedia, ShotProduction } from '@shared/types';
 import { cutSeconds, ratioDecimal } from '@shared/video';
 
@@ -65,7 +65,7 @@ export interface AcceptTarget {
 export function acceptTargetFor(pkg: PackageView, hasAsset: boolean, fps: number, lipsync = false): AcceptTarget {
   const window = pkg.timing?.frames ?? (pkg.timing?.window_seconds ? Math.round(pkg.timing.window_seconds * fps) : undefined);
   // У повтора по сохранённому запросу длительность есть только в параметрах запроса.
-  const requested = pkg.timing?.request_seconds ?? Number(pkg.request?.parameters?.duration);
+  const requested = requestDuration(pkg) ?? 0;
   const original = requested > 0 ? Math.round(requested * fps) : undefined;
   return {
     shot: pkg.shot,

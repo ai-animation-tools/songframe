@@ -201,6 +201,9 @@ func TestSheetAgent(t *testing.T) {
 	if _, err = w.PrepareRequest(t.Context(), run.project, "M02", dir, nil); err != nil {
 		t.Fatal(err)
 	}
+	if got := dynvalue.GetPath(requestFile(t, dir, "request-01"), "parameters", "duration"); got != float64(10) {
+		t.Fatalf("Заказ после описания агента и правки листа: %v с, ожидалось 9 + 1", got)
+	}
 }
 
 // Для речевого плана и сборки из опор лист не должен вытеснить их входы.

@@ -144,7 +144,7 @@ describe('Сохранность формы приёмки', () => {
 
   /** Проверяем состояние кнопки, переданное общему окну, отдельно от защиты при прямом вызове. */
   function confirmation(target: AcceptTarget, options: AcceptOptions) {
-    const dialog = harness.render(() => AcceptResultDialog({ target, options, onOptions: vi.fn(), onClose: vi.fn(), onConfirm: vi.fn() }));
+    const dialog = new HookHarness().render(() => AcceptResultDialog({ target, options, onOptions: vi.fn(), onClose: vi.fn(), onConfirm: vi.fn() }));
     return dialog.props as React.ComponentProps<typeof ConfirmationDialog>;
   }
 
@@ -219,8 +219,10 @@ describe('Сохранность формы приёмки', () => {
     api.media.mockReturnValueOnce(metadata.promise);
     const pkg = received();
     pkg.request!.sheet = { path: '/sheet.png', notes: '' };
+    pkg.request!.parameters = { duration: 4 };
     page.openAccept(pkg, false);
     const pending = render().acceptance!;
+    expect(pending.target.originalFrames).toBe(120);
     expect(confirmation(pending.target, pending.options).confirmDisabledReason).toBe(productionTexts.acceptResultDialog.sheetPending);
     if (outcome === 'edited') render().updateAcceptOptions(edited);
     if (outcome === 'failed') metadata.reject(new Error('ffprobe'));
@@ -228,7 +230,7 @@ describe('Сохранность формы приёмки', () => {
     const form = (await draw()).acceptance!;
     expect(form.target.sheetPending).toBe(false);
     expect(form.options).toMatchObject(
-      outcome === 'edited' ? edited : outcome === 'found' ? { mode: 'cut', cutStart: 0.4, cutEnd: 3.4, holdLast: 0 } : { mode: 'full', cutStart: 0 }
+      outcome === 'edited' ? edited : outcome === 'found' ? { mode: 'cut', cutStart: 0.4, cutEnd: 3.4, holdLast: 0 } : { mode: 'cut', cutStart: 0, cutEnd: 3 }
     );
   });
 

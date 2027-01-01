@@ -46,6 +46,9 @@ func TestSheetRequestSelection(t *testing.T) {
 	for _, tc := range []struct{ catalog, reason string }{
 		{strings.Replace(requestCaps, "test-keyframes", "another-model", 1), "test-keyframes"},
 		{strings.Replace(requestCaps, `["9","10"]`, `["10"]`, 1), "9 с"},
+		// После утверждённых 9 с нужна ровно 10-я секунда. Нельзя
+		// убрать запас или автоматически оплатить следующий вариант 12 с.
+		{strings.Replace(requestCaps, `["9","10"]`, `["9","12"]`, 1), "10 с"},
 	} {
 		other := requestWorkflowWithCatalog(t, run, mediatest.ID, tc.catalog)
 		if _, err := other.PrepareRequest(ctx, run.project, "M02", dir, nil); err == nil || !strings.Contains(err.Error(), tc.reason) {
@@ -76,7 +79,7 @@ func TestSheetRequestSelection(t *testing.T) {
 	}
 	for name, resolution := range map[string]string{"request-01": "1080p", "request-02": "480p"} {
 		req := requestFile(t, dir, name)
-		if req.Value("model") != "test-keyframes" || dynvalue.Get(req.Value("parameters"), "resolution") != resolution || dynvalue.Get(req.Value("parameters"), "aspect_ratio") != "16:9" ||
+		if dynvalue.GetPath(req, "parameters", "duration") != float64(10) || req.Value("model") != "test-keyframes" || dynvalue.Get(req.Value("parameters"), "resolution") != resolution || dynvalue.Get(req.Value("parameters"), "aspect_ratio") != "16:9" ||
 			!slices.Equal(inputSlots(req), []string{"first_image:Лист"}) || !dynvalue.DeepStrictEqual(req.Value("sheet"), before.Value("sheet")) {
 			t.Fatalf("Заказ %s расходится с листом или параметрами: %s", name, dynvalue.Stringify(req))
 		}

@@ -29,6 +29,20 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const SheetDuration: Story = {
+  name: 'По листу · длительность в предложении агента учитывает переход',
+  tags: ['ci'],
+  args: {
+    sheet: { path: '/mock/story-frame-a.png', notes: '' },
+    initialProposal: workflowProposal('description', {
+      after: { schemaVersion: 1, stage: 'description', description: WORKFLOW_STORY_DESCRIPTION, requestSeconds: 6 }
+    })
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('7 с')).toBeVisible();
+  }
+};
+
 export const Description: Story = {
   name: 'Описание · принятие записывает сразу · отклонение подтверждается и убирает',
   play: async ({ canvasElement }) => {

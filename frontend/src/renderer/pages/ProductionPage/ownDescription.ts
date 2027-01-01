@@ -41,6 +41,14 @@ export function frameRole(index: number, count: number, staticShot = false): Pro
   return index === 0 ? 'first' : index === count - 1 && !staticShot ? 'last' : 'middle';
 }
 
+const SHEET_EXTRA_SECONDS = 1;
+
+/** Расчёт описания остаётся общим для всех способов. До получения параметров
+ * заказа показываем для листа полную длину с тем же запасом, что у Go. */
+export function sheetOrderSeconds(base: number): number {
+  return base + SHEET_EXTRA_SECONDS;
+}
+
 /** Длительность запроса по умолчанию: наименьшее целое число секунд строго больше окна. */
 export function defaultRequestSeconds(window: number): number {
   return Math.floor(window) + 1;
@@ -65,7 +73,7 @@ export function initialDraft(input: {
     const seconds = input.requestSeconds ?? defaultRequestSeconds(input.window);
     return {
       description: input.description ?? '',
-      requestSeconds: String(seconds),
+      requestSeconds: String(input.sheet ? sheetOrderSeconds(seconds) : seconds),
       frames: [],
       ...(input.sheet ? { sheet: input.sheet } : { references: [...(input.references ?? [])] })
     };
@@ -110,6 +118,7 @@ export function draftProblem(draft: OwnDescriptionDraft, limit: number): string 
   if (!draft.description.trim()) return texts.descriptionRequired;
   const seconds = Number(draft.requestSeconds);
   if (!Number.isInteger(seconds) || seconds <= 0) return texts.secondsInvalid;
+  if (draft.sheet && seconds <= SHEET_EXTRA_SECONDS) return texts.sheetSecondsInvalid;
   if (draft.sheet) return draft.sheet.path ? null : productionTexts.sheet.required;
   if (draft.references) return draft.references.length ? null : texts.referencesRequired;
   if (draft.frames.length < 1 || draft.frames.length > limit) return texts.limit({ limit });
@@ -129,7 +138,8 @@ export function draftProblem(draft: OwnDescriptionDraft, limit: number): string 
 /** Свой текст для Go: ID и роли по порядку, время начала и конца — границы запроса; у попытки по референсам — картинки. */
 export function ownText(draft: OwnDescriptionDraft): Extract<ProductionOwnText, { stage: 'description' }> {
   const text = { stage: 'description' as const, description: draft.description.trim(), requestSeconds: Number(draft.requestSeconds) };
-  if (draft.sheet) return { ...text, sheet: draft.sheet };
+  // В предложение передаём ту же расчётную длину, что и агент. Go добавляет запас при сборке заказа.
+  if (draft.sheet) return { ...text, requestSeconds: text.requestSeconds - SHEET_EXTRA_SECONDS, sheet: draft.sheet };
   if (draft.references) return { ...text, references: draft.references };
   return {
     ...text,

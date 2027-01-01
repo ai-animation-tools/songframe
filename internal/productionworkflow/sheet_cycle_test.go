@@ -35,9 +35,9 @@ func sheetVideo(t *testing.T, dir, image string, first int) []byte {
 	t.Helper()
 	path := filepath.Join(dir, "video.mp4")
 	cmd := exec.Command("ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", "30", "-i", image,
-		"-f", "lavfi", "-i", "sine=frequency=440:duration=9",
+		"-f", "lavfi", "-i", "sine=frequency=440:duration=10",
 		"-vf", fmt.Sprintf("drawbox=c=blue:t=fill:enable='gte(n,%d)'", first),
-		"-t", "9", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", path)
+		"-t", "10", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", path)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("Видео сервиса: %v %s", err, out)
 	}
@@ -117,6 +117,11 @@ func prepareSheetCycle(t *testing.T, run *goldenRun, name string, sheet *product
 				t.Fatal("Картинка листа изменилась", file, err)
 			}
 		}
+		// На всех путях, включая повтор и перевод, к расчётным 9 с
+		// прибавилась ровно одна секунда до оценки и подтверждения цены.
+		if dynvalue.GetPath(readJSONOrNil(filepath.Join(r.Dir, "request.json")), "parameters", "duration") != float64(10) {
+			t.Fatal("Неверная длительность заказа по листу", path)
+		}
 		if _, _, err := mediarequest.LoadAttempt(r.Dir, true); err != nil {
 			t.Fatal("Нарушена целостность запроса", err)
 		}
@@ -189,7 +194,7 @@ func TestSheetCycle(t *testing.T) {
 				video = sheetVideo(t, fake.Dir, reopened.Request.Inputs[0].ImagePath, 5)
 			}
 			if name == "direct" {
-				if q.Credits == nil || *q.Credits != 27 {
+				if q.Credits == nil || *q.Credits != 30 {
 					t.Fatalf("Старая цена %+v", q)
 				}
 				setRate(4)
@@ -198,7 +203,7 @@ func TestSheetCycle(t *testing.T) {
 				}
 				reopened = read(dir)
 				q = quote(reopened)
-				if q.Credits == nil || *q.Credits != 36 {
+				if q.Credits == nil || *q.Credits != 40 {
 					t.Fatalf("Новая цена %+v", q)
 				}
 			}

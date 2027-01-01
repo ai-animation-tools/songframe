@@ -7,6 +7,7 @@ import { productionTexts } from '@shared/texts/production';
 import type { ProductionPass, ProductionWorkflowView } from '@shared/production-workflow';
 import type { PackageView, ShotProduction } from '@shared/types';
 import { formatClock } from '../../format';
+import { sheetOrderSeconds } from './ownDescription';
 import { formatEditSeconds } from './editVideo';
 
 export type PlanStepKey = 'edit' | 'description' | 'frames' | 'references' | 'prompt' | 'speech' | 'request' | 'generation' | 'assemble' | 'result';
@@ -182,6 +183,18 @@ function editSummary(pkg: PackageView | null): string | null {
   });
 }
 
+/** У листа до подготовки заказа показываем расчёт с запасом. Сохранённое видео
+ * и повтор уже имеют окончательную длительность, в том числе в старых попытках. */
+export function requestDuration(pkg: PackageView): number | undefined {
+  const base = pkg.timing?.request_seconds;
+  const ordered = pkg.request?.parameters?.duration;
+  if (pkg.generationMethod === 'sheet' || pkg.request?.sheet) {
+    if (pkg.request) return Number(ordered ?? base);
+    return base ? sheetOrderSeconds(base) : undefined;
+  }
+  return base ?? Number(ordered);
+}
+
 /** Итог шага в его свёрнутой строке. */
 function stepSummary(key: PlanStepKey, pkg: PackageView | null, manual: boolean): string | null {
   const frames = pkg?.keyframes.length ?? 0;
@@ -190,7 +203,7 @@ function stepSummary(key: PlanStepKey, pkg: PackageView | null, manual: boolean)
     case 'edit':
       return editSummary(pkg);
     case 'description':
-      if (pkg?.generationMethod === 'sheet') return texts.descriptionSheetSummary(pkg.timing?.request_seconds);
+      if (pkg?.generationMethod === 'sheet') return texts.descriptionSheetSummary(requestDuration(pkg));
       return referencesAttempt(pkg)
         ? texts.descriptionReferencesSummary({ references: pkg?.references?.length ?? 0, seconds: pkg?.timing?.request_seconds })
         : texts.descriptionSummary({ frames, seconds: pkg?.timing?.request_seconds });

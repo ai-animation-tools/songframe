@@ -1,4 +1,5 @@
 import type { ProductionSheet } from '@shared/production-workflow';
+import { sheetOrderSeconds } from '../ownDescription';
 import { ReferenceSheet } from './ReferenceSheet';
 import { productionTexts } from '@shared/texts/production';
 /** Предложение показывается отдельно от сохранённых материалов: завершение задания не означает согласование. */
@@ -359,7 +360,9 @@ function Proposed({ proposal, sheet }: { proposal: ProductionProposal; sheet?: P
             <Paragraphs text={after.description} />
           </Section>
           <Section title={productionTexts.productionProposalPreview.duration}>
-            <Typography variant="body2">{productionTexts.productionProposalPreview.seconds({ requestSeconds: after.requestSeconds })}</Typography>
+            <Typography variant="body2">
+              {productionTexts.productionProposalPreview.seconds({ requestSeconds: sheet ? sheetOrderSeconds(after.requestSeconds) : after.requestSeconds })}
+            </Typography>
           </Section>
           {sheet ? (
             <ReferenceSheet sheet={sheet} />

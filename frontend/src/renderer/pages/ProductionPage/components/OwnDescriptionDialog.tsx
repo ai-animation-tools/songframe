@@ -17,7 +17,7 @@ import { ImageGallery } from '../../../components/ImageGallery';
 import { ImageThumbnail } from '../../../components/ImageThumbnail';
 import { LinkedText } from '../../../components/LinkedText';
 import { joinPath } from '../../../format';
-import { addFrame, draftProblem, frameId, frameRole, type OwnDescriptionDraft } from '../ownDescription';
+import { addFrame, draftProblem, frameId, frameRole, sheetOrderSeconds, type OwnDescriptionDraft } from '../ownDescription';
 
 const texts = productionTexts.ownDescriptionDialog;
 
@@ -108,8 +108,8 @@ export function OwnDescriptionDialog({
             label={texts.requestSeconds}
             type="number"
             sx={{ maxWidth: 260 }}
-            slotProps={{ htmlInput: { min: 1, step: 1 } }}
-            helperText={texts.requestSecondsHint({ window: windowSeconds.toFixed(2).replace('.', ',') })}
+            slotProps={{ htmlInput: { min: draft.sheet ? sheetOrderSeconds(1) : 1, step: 1 } }}
+            helperText={(draft.sheet ? texts.sheetSecondsHint : texts.requestSecondsHint)({ window: windowSeconds.toFixed(2).replace('.', ',') })}
             value={draft.requestSeconds}
             onChange={(event) => setDraft({ ...draft, requestSeconds: event.target.value })}
           />

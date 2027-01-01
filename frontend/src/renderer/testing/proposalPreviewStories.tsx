@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Paper, Stack, Typography } from '@mui/material';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
-import type { ProductionProposal, ProductionStageProposal } from '@shared/production-workflow';
+import type { ProductionProposal, ProductionSheet, ProductionStageProposal } from '@shared/production-workflow';
 import { ActionButton } from '../components/ActionButton';
 import { ProductionProposalPreview } from '../pages/ProductionPage/components/ProductionProposalPreview';
 import { ProductionProposalDialog } from '../pages/ProductionPage/components/ProductionProposalDialog';
@@ -10,6 +10,7 @@ import { workflowProposal } from './productionWorkflowStories';
 
 export interface ProposalPreviewStoryProps {
   initialProposal?: ProductionProposal;
+  sheet?: ProductionSheet;
   busy?: boolean;
   failFirst?: boolean;
   dialog?: boolean;
@@ -32,6 +33,7 @@ function savedText(value: string | ProductionStageProposal): string {
 
 export function ProposalPreviewStory({
   initialProposal,
+  sheet,
   busy = false,
   failFirst = false,
   dialog = false,
@@ -99,6 +101,7 @@ export function ProposalPreviewStory({
       {proposal ? (
         dialog ? (
           <ProductionProposalDialog
+            sheet={sheet}
             key={epoch}
             proposal={proposal}
             provider="codex"
@@ -112,6 +115,7 @@ export function ProposalPreviewStory({
           />
         ) : (
           <ProductionProposalPreview
+            sheet={sheet}
             key={epoch}
             proposal={proposal}
             provider="codex"

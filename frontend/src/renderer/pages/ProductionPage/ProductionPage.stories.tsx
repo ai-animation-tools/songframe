@@ -4206,13 +4206,14 @@ export const SheetOrder: Story = {
     await userEvent.type(await first.findByLabelText(sheet.notes), notes);
     await userEvent.click(first.getByRole('button', { name: componentsTexts.gallery.openLarge({ label: sheet.label }) }));
     const gallery = within(await screen.findByRole('dialog'));
-    await expect(gallery.getByRole('img')).toBeVisible();
+    await waitFor(() => expect(gallery.getByRole('img')).toBeVisible());
     await userEvent.click(gallery.getByRole('button', { name: commonTexts.close }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await userEvent.click(first.getByRole('button', { name: own.writeOwn }));
     const description = within(await screen.findByRole('dialog', { name: own.title({ shot: 'M04' }) }));
     await expect(description.queryByText(own.frames)).not.toBeInTheDocument();
     await expect(description.getByLabelText(sheet.notes)).toHaveValue(notes);
+    await expect(description.getByLabelText(own.requestSeconds)).toHaveValue(7);
     await userEvent.type(description.getByLabelText(own.description), 'Герой оборачивается.');
     await userEvent.click(description.getByRole('button', { name: own.save }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), POLL_TIMEOUT);
@@ -4221,7 +4222,7 @@ export const SheetOrder: Story = {
     await expect(await step.findByText(notes, {}, POLL_TIMEOUT)).toBeVisible();
     await userEvent.click(await step.findByRole('button', { name: own.writeOwn }, POLL_TIMEOUT));
     const video = within(await screen.findByRole('dialog', { name: texts.ownPromptDialog.title({ shot: 'M04' }) }));
-    await expect(video.getByText(notes)).toBeVisible();
+    await waitFor(() => expect(video.getByText(notes)).toBeVisible());
     await expect(video.getByText(sheet.promptHint)).toBeVisible();
     await userEvent.type(video.getByRole('textbox', { name: texts.ownPromptDialog.prompt }), prompt);
     await userEvent.click(video.getByRole('button', { name: own.save }));
@@ -4234,7 +4235,7 @@ export const SheetOrder: Story = {
       await expect(payment.getByText(notes)).toBeVisible();
       await expect(payment.getByText(prompt)).toBeVisible();
       await expect(payment.getByText(/test-video-fast/)).toBeVisible();
-      await expect(payment.getByText(sheet.risk, { exact: false })).toHaveTextContent(sheet.duration(6, 5));
+      await expect(payment.getByText(sheet.risk, { exact: false })).toHaveTextContent(sheet.duration(7, 5));
       await expect(payment.getByRole('img')).toHaveAttribute('src', expect.stringContaining('story-image.png'));
       await userEvent.click(payment.getByRole('button', { name: commonTexts.cancel }));
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

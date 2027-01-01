@@ -1563,7 +1563,11 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               command: 'image_to_video',
               sha256: String(number).repeat(64),
               model: chosen,
-              parameters: { duration: pkg.timing?.request_seconds ?? 5, ...parameters, ...(change?.resolution ? { resolution: change.resolution } : {}) },
+              parameters: {
+                duration: (pkg.timing?.request_seconds ?? 5) + (pkg.sheet ? 1 : 0),
+                ...parameters,
+                ...(change?.resolution ? { resolution: change.resolution } : {})
+              },
               ...(change?.resolution === '480p' ? { draft: {} } : {}),
               ...(pkg.sheet ? { sheet: { ...pkg.sheet, path: 'inputs/story-image.png' } } : {}),
               inputs: pkg.sheet

@@ -271,10 +271,12 @@ export const References: Story = {
 export const SheetCancel: Story = {
   name: 'По листу · отмена замены PNG сохраняет описание и назначение',
   args: {
-    initial: { description: 'Герой проходит под аркой.', requestSeconds: '6', frames: [], sheet: { path: '/mock/story-frame-a.png', notes: 'Слева — арка.' } }
+    initial: { description: 'Герой проходит под аркой.', requestSeconds: '7', frames: [], sheet: { path: '/mock/story-frame-a.png', notes: 'Слева — арка.' } }
   },
   play: async (context) => {
     const body = within(await dialog(context));
+    await expect(body.getByLabelText(texts.requestSeconds)).toHaveValue(7);
+    await expect(body.getByText(texts.sheetSecondsHint({ window: '5,50' }))).toBeVisible();
     await userEvent.click(body.getByRole('button', { name: productionTexts.sheet.replace }));
     await expect(body.getByAltText(productionTexts.sheet.label)).toHaveAttribute('src', expect.stringContaining('story-frame-a.png'));
     await expect(body.getByLabelText(productionTexts.sheet.notes)).toHaveValue('Слева — арка.');

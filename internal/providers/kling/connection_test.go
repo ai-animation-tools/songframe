@@ -115,6 +115,9 @@ func checkOrder(t *testing.T, kind, outcome string) {
 				}
 				polls.Add(1)
 				value = `{"generationId":"order-1","status":"COMPLETED","works":[{"urlWithoutWatermark":"https://example.invalid/original"}]}`
+				if kind == "video" {
+					value = `{"generationId":"order-1","status":"COMPLETED","works":[{"contentType":"video","url":"https://example.invalid/original"}]}`
+				}
 			default:
 				t.Errorf("лишняя команда %s", body.Params.Name)
 				return

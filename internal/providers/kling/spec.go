@@ -66,8 +66,8 @@ func fullMatch(pattern *toolregex.Regexp, value any) (bool, error) {
 // valueError — ValueError с данным текстом.
 func valueError(message string) error { return toolrt.New(toolrt.ValueError, message) }
 
-// FrozenFields — признак входит в зафиксированный запрос и его SHA, поэтому
-// получаются только оригиналы без логотипа.
+// FrozenFields сохраняет в запросе намерение получить видео без логотипа.
+// Наличие такой версии определяет ответ сервиса.
 func (a *Adapter) FrozenFields() *toolrt.Dict {
 	fields := toolrt.NewDict()
 	fields.Set("video_without_watermark", true)

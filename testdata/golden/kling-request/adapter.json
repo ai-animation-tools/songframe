@@ -893,6 +893,23 @@
       "credentials": true
     },
     "expected": {
+      "result": "{\"service_status\": \"completed\", \"status\": \"completed\", \"outputs\": [\"https://example.test/w\"]}",
+      "log": "[[\"session\", 5, \"tr\"], [\"call\", \"query_tasks\", {\"generationId\": \"job-123\"}, null]]"
+    }
+  },
+  {
+    "name": "poll video-no-url",
+    "call": "poll",
+    "description": "",
+    "args": {
+      "request": "{\"kind\": \"video\", \"outputs\": 1}",
+      "state": "{\"generation_id\": \"job-123\", \"task_trace_id\": \"tr\"}",
+      "timeout": "5",
+      "script": "{\"call\": {\"query_tasks\": {\"return\": {\"generationId\": \"job-123\", \"status\": \"COMPLETED\", \"works\": [{\"contentType\": \"video\"}]}}}}",
+      "files": "{}",
+      "credentials": true
+    },
+    "expected": {
       "result": "{\"service_status\": \"completed\", \"status\": \"watermark_free_pending\"}",
       "log": "[[\"session\", 5, \"tr\"], [\"call\", \"query_tasks\", {\"generationId\": \"job-123\"}, null]]"
     }

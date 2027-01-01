@@ -272,9 +272,9 @@ func (a *Adapter) send(ctx context.Context, session session, commandName string,
 
 // Poll — состояние задания state.generation_id через
 // query_tasks. Результат — {"service_status", "status"[, "outputs"]}: failed, running,
-// outputs_pending, watermark_free_pending или completed с адресами оригиналов. Явный адрес без
-// логотипа приоритетен у обоих медиа; видео без него ждёт (обычный url не скачивается), у
-// изображения допустим исходный url. Адреса в журнал попытки не попадают — это забота общего кода.
+// outputs_pending, watermark_free_pending или completed с адресами оригиналов. Для каждого
+// результата предпочитается адрес без логотипа, при его отсутствии используется обычный url.
+// Адреса в журнал попытки не попадают — это забота общего кода.
 func (a *Adapter) Poll(ctx context.Context, directory string, request, state *toolrt.Dict, timeout time.Duration) (*toolrt.Dict, error) {
 	session := a.open(timeout, state.Value("task_trace_id"))
 	generationID, err := toolrt.GetItem(state, "generation_id")
@@ -371,47 +371,46 @@ func pollAnswer(value any, request *toolrt.Dict, generationID any) (*toolrt.Dict
 	if request.Value("draft") == true && len(works) == 1 {
 		answer.Set("draft", draftInfo(works[0]))
 	}
-	urls := []any{}
-	complete := true
+	urls := make([]any, 0, len(works))
 	for _, work := range works {
-		url := work.Value("urlWithoutWatermark")
-		if !toolrt.Truthy(url) {
-			url = work.Value("url_without_watermark")
+		url, err := originalURL(work)
+		if err != nil {
+			return nil, err
 		}
-		if !toolrt.Truthy(url) {
-			url = nil
-			if toolrt.Equal(kind, "image") {
-				url = work.Value("url")
+		if url == "" {
+			if toolrt.Equal(kind, "video") {
+				answer.Set("status", "watermark_free_pending")
+			} else {
+				answer.Set("status", "outputs_pending")
 			}
+			return answer, nil
 		}
 		urls = append(urls, url)
-	}
-	// Проверка останавливается на первом неподходящем адресе: дальше адреса не разбираются.
-	for _, url := range urls {
-		text, ok := url.(string)
-		if ok {
-			scheme, err := mcp.URLScheme(text)
-			if err != nil {
-				return nil, err
-			}
-			ok = scheme == "https"
-		}
-		if !ok {
-			complete = false
-			break
-		}
-	}
-	if !complete {
-		if toolrt.Equal(kind, "video") {
-			answer.Set("status", "watermark_free_pending")
-		} else {
-			answer.Set("status", "outputs_pending")
-		}
-		return answer, nil
 	}
 	answer.Set("status", "completed")
 	answer.Set("outputs", urls)
 	return answer, nil
+}
+
+// originalURL выбирает один адрес и проверяет схему. Получение и сверка черновика
+// перед переводом должны запрашивать одну и ту же версию работы.
+func originalURL(work *toolrt.Dict) (string, error) {
+	value := work.Value("urlWithoutWatermark")
+	if !toolrt.Truthy(value) {
+		value = work.Value("url_without_watermark")
+	}
+	if !toolrt.Truthy(value) {
+		value = work.Value("url")
+	}
+	url, ok := value.(string)
+	if !ok || url == "" {
+		return "", nil
+	}
+	scheme, err := mcp.URLScheme(url)
+	if err != nil || scheme != "https" {
+		return "", err
+	}
+	return url, nil
 }
 
 // fetcher — HTTP-клиент скачивания: прокси окружения и перенаправления.

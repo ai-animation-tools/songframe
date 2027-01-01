@@ -76,7 +76,7 @@ func FinalWorkRef(ctx context.Context, s Caller, id string, fetcher mediaapi.Fet
 	return work.Value("workRef").(string), nil
 }
 
-// selectedWork при нескольких результатах сверяет оригиналы без логотипа
+// selectedWork при нескольких результатах сверяет те же версии оригиналов, что скачивает Poll,
 // с уже просмотренным файлом. Одинаковые байты двух работ не доказывают,
 // какая из них выбрана. Оборванная сверка также не разрешает списание.
 func selectedWork(ctx context.Context, works []any, fetcher mediaapi.Fetcher, digest string) (*toolrt.Dict, error) {
@@ -101,8 +101,11 @@ func selectedWork(ctx context.Context, works []any, fetcher mediaapi.Fetcher, di
 		if failedStatuses[status] {
 			continue
 		}
-		url, _ := work.Value("urlWithoutWatermark").(string)
-		if !successStatuses[status] || work.Value("contentType") != "video" || url == "" || fetcher.Fetch(ctx, url, path) != nil {
+		if !successStatuses[status] || work.Value("contentType") != "video" {
+			return nil, ambiguous
+		}
+		url, err := originalURL(work)
+		if err != nil || url == "" || fetcher.Fetch(ctx, url, path) != nil {
 			return nil, ambiguous
 		}
 		got, err := requestsnapshot.FileSHA(path)

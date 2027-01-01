@@ -149,11 +149,7 @@ func TestDraftPoll(t *testing.T) {
 		if draft.Value("expire_tip") != "До 5 мая" || strings.Contains(toolrt.Str(draft), "https") || draft.Has("workRef") || draft.Has("problem") != strings.Contains(work, "missing") {
 			t.Fatal(draft)
 		}
-		want := "completed"
-		if !strings.Contains(work, "urlWithoutWatermark") {
-			want = "watermark_free_pending"
-		}
-		if result.Value("status") != want {
+		if result.Value("status") != "completed" || !toolrt.Equal(result.Value("outputs"), []any{"https://example.invalid/a"}) {
 			t.Fatal(result)
 		}
 	}
@@ -179,8 +175,8 @@ func TestSelectDraftWork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, _ := toolrt.LoadsJSON(sampleWork)
-	second, _ := toolrt.LoadsJSON(strings.NewReplacer("/a", "/b", "new", "second").Replace(sampleWork))
+	first, _ := toolrt.LoadsJSON(strings.Replace(sampleWork, "urlWithoutWatermark", "url_without_watermark", 1))
+	second, _ := toolrt.LoadsJSON(strings.NewReplacer("/a", "/b", "new", "second", "urlWithoutWatermark", "url").Replace(sampleWork))
 	files := workFiles{"https://example.invalid/a": "другой", "https://example.invalid/b": "выбран"}
 	for _, works := range [][]any{{first, second}, {second, first}} {
 		chosen, err := selectedWork(t.Context(), works, files, digest)

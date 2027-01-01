@@ -3,6 +3,7 @@ package productionworkflow
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -320,23 +321,13 @@ func (f shootingForecast) looksCondition(item mediaapi.Model) string {
 func (f shootingForecast) replace(item mediaapi.Model, input providers.PaidInput) (string, string) {
 	edit := f.paid.Rules.Video.Edit
 	input.Inputs = []providers.PaidInputItem{plannedInput(edit.VideoSlot, ""), plannedInput(edit.ImageSlot(0), "")}
-	var allowed []int
-	var failure string
-	first, last := editDuration(edit.MinSeconds, edit), editDuration(edit.MaxSeconds, edit)
-	for seconds := first; seconds <= last; seconds++ {
-		if problem := f.timedProblem(item, input, edit.Defaults, seconds); problem == "" {
-			allowed = append(allowed, int(seconds))
-		} else if failure == "" {
-			failure = problem
-		}
+	if reason := guideWindowProblem(f.context.Window, edit.MinSeconds, edit.MaxSeconds); reason != "" {
+		return "", reason
 	}
-	if len(allowed) == 0 {
-		return "", failure
+	if problem := f.timedProblem(item, input, edit.Defaults, guideDuration(f.context.Window)); problem != "" {
+		return "", problem
 	}
-	condition := fmt.Sprintf("Участок внешнего видео длиной %s–%s с и одно изображение героя.", dynvalue.NumberToString(edit.MinSeconds), dynvalue.NumberToString(edit.MaxSeconds))
-	if len(allowed) != int(last-first+1) {
-		condition += " Модель принимает длительность заказа " + shootingCounts(allowed) + " с после округления участка."
-	}
+	condition := fmt.Sprintf("Участок внешнего видео длиной с план (%s с) и одно изображение героя.", dynvalue.NumberToString(math.Round(f.context.Window*1000)/1000))
 	if edit.SDROnly {
 		condition += " Видео в SDR."
 	}
@@ -361,6 +352,12 @@ func (f shootingForecast) motion(item mediaapi.Model, input providers.PaidInput)
 		{motion.VideoDirection, "видео", motion.MaxSeconds},
 		{motion.ImageDirection, "изображению", motion.ImageDirectionMaxSeconds},
 	} {
+		if reason := guideWindowProblem(f.context.Window, motion.MinSeconds, direction.maximum); reason != "" {
+			if failure == "" {
+				failure = reason
+			}
+			continue
+		}
 		parameters := func(model mediaapi.Model) *dynvalue.Object {
 			return motionRequestParameters(f.paid.Rules, model, f.context.Settings, input, direction.value)
 		}

@@ -71,7 +71,7 @@ export function initialEditSegment(source: Pick<ProductionEditSource, 'seconds' 
 }
 
 /** Чем участок не годится: invalid — не заданы или вне ролика, short и long — длина вне предела режима. null — годится. */
-export type EditSegmentProblem = 'invalid' | 'short' | 'long';
+export type EditSegmentProblem = 'invalid' | 'short' | 'long' | 'invalidStart' | 'shortSource' | 'lateStart';
 
 export interface EditSegmentLimits {
   minSeconds: number;
@@ -88,7 +88,18 @@ export function editSegmentProblem(segment: Partial<EditSegment>, total: number,
   return null;
 }
 
-export function editSegmentProblemText(problem: EditSegmentProblem, limits: EditSegmentLimits): string {
+/** У эталона режиссёр задаёт только начало. Сравниваем без округления полей до долей секунды. */
+export function guideProblem(start: number | undefined, total: number, windowSeconds: number, limits: EditSegmentLimits): EditSegmentProblem | null {
+  if (start === undefined || start < 0 || !Number.isFinite(start)) return 'invalidStart';
+  if (windowSeconds < limits.minSeconds) return 'short';
+  if (windowSeconds > limits.maxSeconds) return 'long';
+  if (windowSeconds > total + 1e-6) return 'shortSource';
+  return start + windowSeconds > total + 1e-6 ? 'lateStart' : null;
+}
+
+export function editSegmentProblemText(problem: EditSegmentProblem, limits: EditSegmentLimits, windowSeconds?: number): string {
+  if (problem === 'invalidStart') return productionTexts.videoGuide.invalidStart;
+  if (problem === 'shortSource' || problem === 'lateStart') return productionTexts.videoGuide[problem](formatEditSeconds(windowSeconds ?? 0));
   const texts = productionTexts.editVideo.segment;
   return problem === 'invalid' ? texts.invalid : texts[problem]({ min: formatEditSeconds(limits.minSeconds), max: formatEditSeconds(limits.maxSeconds) });
 }

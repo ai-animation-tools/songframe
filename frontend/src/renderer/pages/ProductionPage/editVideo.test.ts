@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { editSegmentLength, editSegmentProblem, formatEditSeconds, initialEditSegment } from './editVideo';
+import { guideProblem, editSegmentLength, editSegmentProblem, formatEditSeconds, initialEditSegment } from './editVideo';
 
 describe('начальный участок правки', () => {
   it('короткий исходник берётся целиком', () => {
@@ -56,4 +56,14 @@ describe('проверка участка', () => {
     expect(formatEditSeconds(4.5)).toBe('4,5');
     expect(formatEditSeconds(2.3333)).toBe('2,33');
   });
+});
+
+it('эталон занимает ровно окно плана от выбранного начала', () => {
+  const limits = { minSeconds: 3, maxSeconds: 10 };
+  expect(guideProblem(0, 9.041667, 5.8, limits)).toBeNull();
+  expect(guideProblem(3.2, 9, 5.8, limits)).toBeNull();
+  expect(guideProblem(3.201, 9, 5.8, limits)).toBe('lateStart');
+  expect(guideProblem(0, 5.799, 5.8, limits)).toBe('shortSource');
+  expect(guideProblem(0, 12, 11, limits)).toBe('long');
+  expect(guideProblem(0, 12, 2, limits)).toBe('short');
 });

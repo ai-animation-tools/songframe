@@ -115,7 +115,7 @@ type EditImage struct {
 // тогда Video обязательно: original (участок оригинала) или accepted (принятый ролик). Start и End
 // — участок исходника в секундах; Request — что исправить, по-русски; Images — картинки по
 // порядку; Looks — коды героев, чей облик держит сохранённый образ. При ExternalPath выбирается
-// один внешний ролик и одно фото героя, без PackageDir, Video и Looks. MotionDirection задаёт
+// один внешний ролик и одно фото героя. End должен совпадать с концом окна от Start. MotionDirection задаёт
 // ориентацию героя при переносе движения; пустое значение выбирает замену в исходном видео.
 type EditInput struct {
 	Project         string      `json:"project"`
@@ -679,10 +679,22 @@ func (w *Workflow) createEdit(ctx context.Context, c *Context, input EditInput, 
 		return "", errors.New(textEditSegmentInvalid)
 	}
 	if external {
-		if input.End > probe.Seconds+1e-3 {
-			return "", errors.New(textEditSegmentInvalid)
+		end := input.Start + c.Window
+		if math.Abs(input.End-end) > 1e-6 {
+			return "", errors.New(textGuideWindowChanged)
 		}
+		if end > probe.Seconds+1e-6 {
+			return "", errors.New("До конца видео не хватает времени для всего плана. Укажите более раннее начало или выберите другой ролик.")
+		}
+		if err := w.checkExternalEdit(c, input.MotionDirection, probe); err != nil {
+			return "", err
+		}
+		// 5,8 с при 24 кадрах/с не выражаются целым количеством кадров. FFmpeg
+		// пересчитывает частоту по времени без изменения скорости движения.
+		probe.FPS = c.fps
+		probe.FrameRate = strconv.FormatFloat(c.fps, 'f', -1, 64) + "/1"
 		probe.Frames = int(math.Round(probe.Seconds * probe.FPS))
+		input.End = end
 	}
 	first, last := int(math.Round(input.Start*probe.FPS)), int(math.Round(input.End*probe.FPS))
 	// Конец «весь ролик» у файла с переменной частотой кадров даёт по r_frame_rate номер за последним
@@ -694,11 +706,7 @@ func (w *Workflow) createEdit(ctx context.Context, c *Context, input EditInput, 
 		return "", errors.New(textEditSegmentInvalid)
 	}
 	seconds := float64(last-first) / probe.FPS
-	if external {
-		if err := w.checkExternalEdit(c, input.MotionDirection, probe, seconds); err != nil {
-			return "", err
-		}
-	} else if seconds < rules.MinSeconds-1e-6 || seconds > rules.MaxSeconds+1e-6 {
+	if !external && (seconds < rules.MinSeconds-1e-6 || seconds > rules.MaxSeconds+1e-6) {
 		return "", errors.New(textEditSegmentLength(seconds, rules.MinSeconds, rules.MaxSeconds))
 	}
 	entities := shotEntities(c)
@@ -781,7 +789,10 @@ func (w *Workflow) writeEdit(ctx context.Context, c *Context, target string, spe
 		if err != nil {
 			return err
 		}
-		if err := w.checkExternalEdit(c, spec.input.MotionDirection, probe, probe.Seconds); err != nil {
+		if math.Abs(probe.Seconds-c.Window) > 1e-6 {
+			return errors.New("Не удалось вырезать участок длиной с план. Выберите более раннее начало или другой ролик.")
+		}
+		if err := w.checkExternalEdit(c, spec.input.MotionDirection, probe); err != nil {
 			return err
 		}
 		if spec.input.MotionDirection == "" {

@@ -17,6 +17,7 @@ export function EditVideoSegment({
   sourceDetails,
   previewError,
   segmentTitle,
+  windowSeconds,
   segment,
   limits,
   problem,
@@ -31,13 +32,14 @@ export function EditVideoSegment({
   sourceDetails?: string;
   previewError?: string;
   segmentTitle?: string;
+  windowSeconds?: number;
   segment: Partial<EditSegment>;
   limits: EditSegmentLimits;
   problem: EditSegmentProblem | null;
   busy: boolean;
   onChange(edge: keyof EditSegment, value: number | undefined): void;
   onStartValidity(valid: boolean): void;
-  onEndValidity(valid: boolean): void;
+  onEndValidity?(valid: boolean): void;
 }): ReactElement {
   const player = useRef<HTMLVideoElement | null>(null);
   const [startReset, setStartReset] = useState<object | null>(null);
@@ -68,18 +70,20 @@ export function EditVideoSegment({
               >
                 {texts.segment.setStart}
               </Button>
-              <Button
-                size="small"
-                title={texts.segment.setEndHint}
-                disabled={busy || unplayable}
-                onClick={() => {
-                  const time = player.current?.currentTime;
-                  onChange('end', time === undefined ? undefined : editSegmentEnd(time, source.seconds));
-                  setEndReset({});
-                }}
-              >
-                {texts.segment.setEnd}
-              </Button>
+              {windowSeconds === undefined && (
+                <Button
+                  size="small"
+                  title={texts.segment.setEndHint}
+                  disabled={busy || unplayable}
+                  onClick={() => {
+                    const time = player.current?.currentTime;
+                    onChange('end', time === undefined ? undefined : editSegmentEnd(time, source.seconds));
+                    setEndReset({});
+                  }}
+                >
+                  {texts.segment.setEnd}
+                </Button>
+              )}
             </>
           }
         />
@@ -105,11 +109,11 @@ export function EditVideoSegment({
         />
         <NumberField
           label={texts.segment.end}
-          value={segment.end}
+          value={windowSeconds !== undefined && segment.end !== undefined ? Number(segment.end.toFixed(3)) : segment.end}
           min={0}
           max={source.seconds}
           step={0.1}
-          disabled={busy}
+          disabled={busy || windowSeconds !== undefined}
           onChange={(value) => onChange('end', value)}
           onValidityChange={onEndValidity}
           resetKey={endReset}
@@ -118,7 +122,11 @@ export function EditVideoSegment({
         />
       </Stack>
       {problem ? (
-        <Alert severity="warning">{editSegmentProblemText(problem, limits)}</Alert>
+        <Alert severity={windowSeconds === undefined ? 'warning' : 'error'}>{editSegmentProblemText(problem, limits, windowSeconds)}</Alert>
+      ) : windowSeconds !== undefined ? (
+        <Typography variant="body2" color="text.secondary">
+          {productionTexts.videoGuide.window(formatEditSeconds(windowSeconds))}
+        </Typography>
       ) : (
         <Typography variant="body2" color="text.secondary">
           {texts.segment.summary({

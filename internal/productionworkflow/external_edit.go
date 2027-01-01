@@ -16,8 +16,9 @@ import (
 )
 
 const (
-	motionFromVideo = "motion_direction"
-	motionFromImage = "image_direction"
+	textGuideWindowChanged = "Длительность видео-эталона не совпадает с планом. Выберите участок заново."
+	motionFromVideo        = "motion_direction"
+	motionFromImage        = "image_direction"
 
 	textExternalEditUnavailable    = "Съёмка по видео-эталону недоступна у провайдера видео проекта."
 	textExternalEditPlanKind       = "Съёмка по видео-эталону недоступна для речевого плана, плана из опор и производного плана."
@@ -224,7 +225,7 @@ func motionMediaReason(rules *mediaapi.MotionRules, probe EditProbe) string {
 	return ""
 }
 
-func (w *Workflow) checkExternalEdit(c *Context, direction string, probe EditProbe, seconds float64) error {
+func (w *Workflow) checkExternalEdit(c *Context, direction string, probe EditProbe) error {
 	rules := w.externalEditModes(c)
 	if rules == nil {
 		return errors.New(textExternalEditUnavailable)
@@ -256,11 +257,23 @@ func (w *Workflow) checkExternalEdit(c *Context, direction string, probe EditPro
 	if reason := externalFrameReason(c, probe); reason != "" {
 		return errors.New(reason)
 	}
-	if seconds < minimum-1e-6 || seconds > maximum+1e-6 {
-		return fmt.Errorf("Участок видео-эталона — %s с. Для выбранного способа нужен участок от %s до %s с. Измените границы или выберите другой ролик.",
-			dynvalue.ToFixed(seconds, 2), dynvalue.NumberToString(minimum), dynvalue.NumberToString(maximum))
+	if reason := guideWindowProblem(c.Window, minimum, maximum); reason != "" {
+		return errors.New(reason)
 	}
 	return nil
+}
+
+func guideWindowProblem(seconds, minimum, maximum float64) string {
+	if seconds < minimum || seconds > maximum {
+		return fmt.Sprintf("План длится %s с. Для выбранного способа нужен план от %g до %g с.", dynvalue.ToFixed(seconds, 3), minimum, maximum)
+	}
+	return ""
+}
+
+// Параметр замены задаётся целыми секундами. Сам ролик сохраняет всё окно.
+// Округление вверх заказало бы больше времени, чем занимает план.
+func guideDuration(window float64) float64 {
+	return math.Floor(window)
 }
 
 func positiveFinite(number float64) bool {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -540,11 +541,16 @@ func requestSelection(c *Context, paid providers.Paid, settings *dynvalue.Object
 		requestSeconds = dynvalue.ToNumber(requestSeconds) + constraint.ExtraSeconds
 	}
 	if c.EditMethod {
-		// Пропорции и длину правки задаёт исходник: настройка пропорций проекта и правило
-		// длительности окна к ней не относятся, длительность — длина исходника.
+		// Обычная правка сохраняет длину исходника. Для внешнего эталона нельзя
+		// пересобрать прежнюю попытку с произвольным участком под видом нового заказа.
+		if isExternalEdit(c) && math.Abs(editSeconds(c)-c.Window) > 1e-6 {
+			return providers.PaidInput{}, caps, nil, errors.New(textGuideWindowChanged)
+		}
 		constraint = nil
 		if motionDirection != "" {
 			required.Set(rules.Motion.DirectionParameter, directionValue)
+		} else if isExternalEdit(c) {
+			requestSeconds = guideDuration(c.Window)
 		} else {
 			requestSeconds = editDuration(editSeconds(c), rules.Edit)
 		}

@@ -39,7 +39,7 @@ func TestExternalEditVariableFrameRate(t *testing.T) {
 		t.Fatalf("эталон с переменной частотой: %+v, %v", probe, err)
 	}
 	view, err := w.CreateEdit(ctx, EditInput{
-		Project: run.project, Shot: "M02", ExternalPath: video, Start: 2.5, End: 5.5,
+		Project: run.project, Shot: "M02", ExternalPath: video, Start: 1.5, End: 5.5,
 		Request: "Заменить героя.", Images: []EditImage{{Path: editPNG(t, run, "source/props/actor.png", "")}},
 	})
 	if err != nil {
@@ -47,14 +47,14 @@ func TestExternalEditVariableFrameRate(t *testing.T) {
 	}
 	cut := filepath.Join(fullDir(run, *view.PackageDir), filepath.FromSlash(editSourceFile))
 	segment, err := probeVideo(ctx, cut)
-	if err != nil || segment.Frames != 90 || segment.FPS != 30 || segment.Seconds != 3 {
-		t.Fatalf("трёхсекундный участок: %+v, %v", segment, err)
+	if err != nil || segment.Frames != 120 || segment.FPS != 30 || segment.Seconds != 4 {
+		t.Fatalf("четырёхсекундный участок: %+v, %v", segment, err)
 	}
-	// После начала участка смена цвета должна наступить через 0,5 с.
+	// После начала участка смена цвета должна наступить через 1,5 с.
 	for _, sample := range []struct {
 		seek string
 		rgb  int
-	}{{"0.4", 0}, {"0.6", 2}} {
+	}{{"1.4", 0}, {"1.6", 2}} {
 		pixel, err := exec.CommandContext(ctx, ffmpeg, "-v", "error", "-ss", sample.seek, "-i", cut,
 			"-vf", "scale=1:1,format=rgb24", "-frames:v", "1", "-f", "rawvideo", "-").Output()
 		if err != nil || len(pixel) != 3 || pixel[sample.rgb] < 200 {
@@ -103,7 +103,7 @@ func TestExternalEditRejectsInvalidMediaBeforePublishing(t *testing.T) {
 			}
 			photo := editPNG(t, run, "source/props/actor.png", "")
 			if _, err := w.CreateEdit(ctx, EditInput{
-				Project: run.project, Shot: "M02", ExternalPath: video, Start: 0, End: 5, MotionDirection: invalid.dir,
+				Project: run.project, Shot: "M02", ExternalPath: video, Start: 0, End: 4, MotionDirection: invalid.dir,
 				Request: "Герой машет рукой.", Images: []EditImage{{Path: photo}},
 			}); err == nil || !strings.Contains(err.Error(), invalid.want) {
 				t.Fatalf("проверка при создании: %v", err)
@@ -119,7 +119,7 @@ func TestExternalEditRejectsOversizePreparedCut(t *testing.T) {
 	run := ownRun(t)
 	w := editWorkflow(t, run)
 	w.options.ProbeVideo = func(context.Context, string) (EditProbe, error) {
-		return EditProbe{Seconds: 5, FPS: 30, FrameRate: "30/1", Frames: 150, Width: 1920, Height: 1080}, nil
+		return EditProbe{Seconds: 4, FPS: 30, FrameRate: "30/1", Frames: 120, Width: 1920, Height: 1080}, nil
 	}
 	// Данные шумного или крупного видео после преобразования в H.264 иногда занимают
 	// больше выбранного файла. Разреженный файл имитирует такой результат без записи 200 МБ.
@@ -138,7 +138,7 @@ func TestExternalEditRejectsOversizePreparedCut(t *testing.T) {
 	}
 	photo := editPNG(t, run, "source/props/actor.png", "")
 	if _, err := w.CreateEdit(t.Context(), EditInput{
-		Project: run.project, Shot: "M02", ExternalPath: video, Start: 0, End: 5,
+		Project: run.project, Shot: "M02", ExternalPath: video, Start: 0, End: 4,
 		Request: "Заменить героя.", Images: []EditImage{{Path: photo}},
 	}); err == nil || !strings.Contains(err.Error(), "участок больше 200 МБ") {
 		t.Fatalf("проверка размера подготовленного участка: %v", err)
@@ -167,23 +167,23 @@ func TestExternalEditOptionsAndLimits(t *testing.T) {
 		t.Fatalf("выбор участка: %+v, %v", options, err)
 	}
 	photo := editPNG(t, run, "source/props/actor.png", "")
-	base := EditInput{Project: run.project, Shot: "M02", ExternalPath: path, Start: 0, End: 3, Request: "Герой машет рукой.", Images: []EditImage{{Path: photo}}}
+	base := EditInput{Project: run.project, Shot: "M02", ExternalPath: path, Start: 0, End: 4, Request: "Герой машет рукой.", Images: []EditImage{{Path: photo}}}
 	for _, invalid := range []struct {
 		name        string
-		end         float64
+		start, end  float64
 		direction   string
 		removeImage bool
 		want        string
 	}{
-		{name: "меньше минимума", end: 2, want: "от 3 до 10 с"},
-		{name: "больше предела замены", end: 11, want: "от 3 до 10 с"},
-		{name: "больше предела ориентации по фото", end: 11, direction: motionFromImage, want: "от 3 до 10 с"},
-		{name: "за пределами файла", end: 13, direction: motionFromVideo, want: textEditSegmentInvalid},
-		{name: "без фото", end: 5, removeImage: true, want: textExternalEditOneImage},
+		{name: "короче плана", end: 3, want: textGuideWindowChanged},
+		{name: "длиннее плана", end: 9, want: textGuideWindowChanged},
+		{name: "перенос по фото", end: 5, direction: motionFromImage, want: textGuideWindowChanged},
+		{name: "не хватает конца", start: 8.001, end: 12.001, direction: motionFromVideo, want: "не хватает времени"},
+		{name: "без фото", end: 4, removeImage: true, want: textExternalEditOneImage},
 	} {
 		t.Run(invalid.name, func(t *testing.T) {
 			in := base
-			in.End, in.MotionDirection = invalid.end, invalid.direction
+			in.Start, in.End, in.MotionDirection = invalid.start, invalid.end, invalid.direction
 			if invalid.removeImage {
 				in.Images = nil
 			}
@@ -193,8 +193,8 @@ func TestExternalEditOptionsAndLimits(t *testing.T) {
 			}
 		})
 	}
-	// После отказов пакет не занят. Участок в 11 с доступен для ориентации по видео.
-	base.End, base.MotionDirection = 11, motionFromVideo
+	// После отказов пакет не занят. Последние четыре секунды точно вмещают план.
+	base.Start, base.End, base.MotionDirection = 8, 12, motionFromVideo
 	view, err = w.CreateEdit(ctx, base)
 	if err != nil || view.PackageDir == nil || filepath.Base(*view.PackageDir) != "M02-attempt-01" {
 		t.Fatalf("первая успешная попытка: %v, %v", view.PackageDir, err)
@@ -202,7 +202,7 @@ func TestExternalEditOptionsAndLimits(t *testing.T) {
 	doc := workflowOf(t, run, *view.PackageDir)
 	if doc.Value("scene_sha256") != production.CurrentShotFingerprint(run.project, "M02") ||
 		dynvalue.Get(doc.Value("timing"), "window_seconds") != options.WindowSeconds ||
-		dynvalue.Get(doc.Value("edit"), "seconds") != float64(11) || strings.Contains(dynvalue.Stringify(doc), filepath.Base(path)) {
+		dynvalue.Get(doc.Value("edit"), "seconds") != float64(4) || strings.Contains(dynvalue.Stringify(doc), filepath.Base(path)) {
 		t.Fatalf("постановка, окно и локальный участок: %s", dynvalue.Stringify(doc))
 	}
 }
@@ -231,6 +231,12 @@ func TestExternalEditAgentRequest(t *testing.T) {
 	} {
 		t.Run(mode.name, func(t *testing.T) {
 			run := ownRun(t)
+			// Для плана 5,8 с заказ в целых секундах не должен округляться до шести.
+			changeShootingTestScene(t, run, "M02", func(scene, registry *dynvalue.Object) {
+				scene.Set("end_frame_exclusive", float64(414))
+				scenes, _ := dynvalue.AsArray(registry.Value("scenes"))
+				scenes[2].(*dynvalue.Object).Set("start_frame", float64(414))
+			})
 			w := editWorkflow(t, run)
 			inputDir := t.TempDir()
 			video, photo := filepath.Join(inputDir, "телефон.mp4"), filepath.Join(inputDir, "герой.png")
@@ -243,7 +249,7 @@ func TestExternalEditAgentRequest(t *testing.T) {
 			ctx := t.Context()
 			view, err := w.CreateEdit(ctx, EditInput{
 				Project: run.project, Shot: "M02", ExternalPath: video, MotionDirection: mode.direction,
-				ShootingModel: mode.model, Start: 1, End: 6, Request: "Поднимает руку.", Images: []EditImage{{Path: photo, Entity: "mira"}},
+				ShootingModel: mode.model, Start: 1, End: 6.8, Request: "Поднимает руку.", Images: []EditImage{{Path: photo, Entity: "mira"}},
 			})
 			if err != nil {
 				t.Fatal(err)

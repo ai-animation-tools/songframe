@@ -183,7 +183,7 @@ export function guidePicker() {
 export function storyVideoGuideOptions(path: string, windowSeconds = 5): ProductionExternalEditOptions {
   const unavailableReason = path !== STORY_VIDEO_PATH ? GUIDE_SIZE_ERROR : undefined;
   return {
-    source: { video: 'external', path, seconds: 12, frameRate: '24/1' },
+    source: { video: 'external', path, seconds: unavailableReason ? 5 : 8, frameRate: '30/1' },
     windowSeconds,
     heroes: [{ code: 'hero', name: 'Фёдор' }],
     replace: { minSeconds: 3, maxSeconds: 10, unavailableReason },
@@ -1438,6 +1438,8 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
                 }
               : storyEditOptions(!input.packageDir, options.edit?.maxInputs);
             const length = input.end - input.start;
+            if (guide && (input.start < 0 || input.end > guide.source.seconds || Math.abs(length - guide.windowSeconds) > 1e-6))
+              throw new Error('Участок видео-эталона должен совпадать с длительностью плана.');
             if (length < limits.minSeconds || length > limits.maxSeconds)
               throw new Error(`Участок исходного видео должен быть от ${limits.minSeconds} до ${limits.maxSeconds} с, а выбрано ${length.toFixed(1)} с.`);
             if (input.images.length + input.looks.length > limits.maxInputs)

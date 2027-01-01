@@ -368,6 +368,20 @@ func (s *Service) ready(project, directory, expectedSha, decisionToken string) (
 	if !slices.Contains([]string{"request_choice", "image_request_choice"}, view.Stage) || view.attemptStatus() != "prepared" {
 		return nil, errors.New(textAttemptNotPrepared)
 	}
+	// До фиксации длины эталона в проекте могла остаться подготовленная
+	// попытка с целым роликом. Получения уже оплаченных работ это не касается.
+	if view.Edit != nil && view.Edit.From == "external" {
+		var timing struct {
+			Window float64 `json:"window_seconds"`
+		}
+		var parameters struct {
+			Duration float64 `json:"duration"`
+		}
+		if json.Unmarshal(view.Timing, &timing) != nil || json.Unmarshal(view.Request.Parameters, &parameters) != nil ||
+			math.Abs(view.Edit.Seconds-timing.Window) > 1e-6 || parameters.Duration > timing.Window {
+			return nil, errors.New("Длительность запроса по видео-эталону не совпадает с планом. Создайте новую попытку с нужным началом участка.")
+		}
+	}
 	// Универсальная подготовка не разрешает отправить запрос через адаптер другого провайдера.
 	if !isPaid(view.Request.Provider) {
 		return nil, errors.New(textSubmitAdapterMissing(view.Request.Provider))

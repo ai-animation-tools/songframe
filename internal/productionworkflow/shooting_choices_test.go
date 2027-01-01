@@ -86,7 +86,6 @@ func shootingOption(t *testing.T, choices ShootingChoices, method, model string)
 func TestShootingChoicesWindowAndExternal(t *testing.T) {
 	run := ownRun(t)
 	setShootingTestSettings(t, run, "kling", "1080p")
-	useTwentySecondWindow(t, run)
 	w := requestWorkflowWithCatalog(t, run, "kling", testShootingCatalog())
 	predict := func() ShootingChoices {
 		t.Helper()
@@ -96,6 +95,17 @@ func TestShootingChoicesWindowAndExternal(t *testing.T) {
 		}
 		return result
 	}
+	short := predict()
+	replace := shootingOption(t, short, shootingReplace, "kling-video-v3_0_omni")
+	for _, expected := range []string{"8 с", "изображение героя", "24–60 кадр/с", "200 МБ", "SDR"} {
+		if replace.Unavailable != "" || !strings.Contains(replace.Condition, expected) {
+			t.Errorf("Замена для плана 8 с: нет %q в %+v", expected, replace)
+		}
+	}
+	if option := shootingOption(t, short, shootingMotion, "kling-video-v3_0"); !strings.Contains(option.Condition, "По изображению 3–10 с") {
+		t.Errorf("Перенос по фото доступен для 8 с: %+v", option)
+	}
+	useTwentySecondWindow(t, run)
 	prediction := predict()
 	for _, entry := range []struct {
 		method, model string
@@ -105,8 +115,7 @@ func TestShootingChoicesWindowAndExternal(t *testing.T) {
 		{shootingKeyframes, "kling-video-v4_0", []string{"1–3", "21 с"}},
 		{methodSheet, previewVideo, []string{"лист", "22 с"}},
 		{methodReferences, "kling-video-v4_0", []string{"1–3", "21 с", "2 сохранённых образов"}},
-		{shootingReplace, "kling-video-v3_0_omni", []string{"3–10 с", "изображение героя", "24–60 кадр/с", "200 МБ", "SDR"}},
-		{shootingMotion, "kling-video-v3_0", []string{"По видео 3–30.5 с", "По изображению 3–10 с", "SDR"}},
+		{shootingMotion, "kling-video-v3_0", []string{"По видео 3–30.5 с", "SDR"}},
 	} {
 		option := shootingOption(t, prediction, entry.method, entry.model)
 		if option.Unavailable != "" || option.ID != entry.method+":"+entry.model {
@@ -117,6 +126,12 @@ func TestShootingChoicesWindowAndExternal(t *testing.T) {
 				t.Errorf("В условии %q нет %q", option.Condition, expected)
 			}
 		}
+	}
+	if option := shootingOption(t, prediction, shootingReplace, "kling-video-v3_0_omni"); !strings.Contains(option.Unavailable, "от 3 до 10 с") {
+		t.Errorf("Замена не вмещает весь план: %+v", option)
+	}
+	if option := shootingOption(t, prediction, shootingMotion, "kling-video-v3_0"); strings.Contains(option.Condition, "По изображению") {
+		t.Errorf("Перенос по фото не вмещает весь план: %+v", option)
 	}
 	if option := shootingOption(t, prediction, shootingMotion, "kling-video-v2_6"); !strings.Contains(option.Unavailable, "каталоге") {
 		t.Errorf("Модель отсутствует в подключении: %+v", option)

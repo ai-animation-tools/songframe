@@ -73,6 +73,8 @@ type Context struct {
 	Settings *dynvalue.Object
 	// Window — длина кадрового окна плана в секундах.
 	Window float64
+	// fps — сетка проекта, на которой участок эталона точно занимает окно плана.
+	fps float64
 	// DurationRule — settings.duration_rule как есть (Undefined — нет поля).
 	DurationRule any
 	// FramePrompts — keyframe-prompts.json пакета (пустой массив, если файла нет или он не массив).
@@ -186,7 +188,7 @@ func ReadContext(path, shot, requested string) (*Context, error) {
 		problems = append(problems, frameProblem)
 	}
 	context := &Context{
-		Project: project, Shot: shot, Settings: settings, Window: window, DurationRule: durationRule, Problems: problems, Manual: manual, SingleFrame: manual && scene.Value("lipsync") == true,
+		Project: project, Shot: shot, Settings: settings, Window: window, fps: fps, DurationRule: durationRule, Problems: problems, Manual: manual, SingleFrame: manual && scene.Value("lipsync") == true,
 		FramePrompts: &dynvalue.Array{Items: []any{}}, References: dynvalue.NewObject(),
 		StaticShot:   scene.Value("static_shot") == true,
 		frameProblem: frameProblem,

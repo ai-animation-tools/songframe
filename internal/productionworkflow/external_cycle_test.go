@@ -52,10 +52,10 @@ func TestExternalVideoCycle(t *testing.T) {
 			}
 			photo := testSheet(t, 80).Path
 			source := filepath.Join(t.TempDir(), "Эталон.mp4")
-			if out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=green:s=1920x1080:r=30:d=7", "-c:v", "libx264", "-preset", "ultrafast", source).CombinedOutput(); err != nil {
+			if out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=green:s=1920x1080:r=24:d=7", "-c:v", "libx264", "-preset", "ultrafast", source).CombinedOutput(); err != nil {
 				t.Fatal(err, string(out))
 			}
-			v, err := w.CreateEdit(ctx, EditInput{Project: root, Shot: "M02", ExternalPath: source, MotionDirection: direction, Start: 1, End: 6, Images: []EditImage{{Path: photo}}, Request: "Герой поднимает руку."})
+			v, err := w.CreateEdit(ctx, EditInput{Project: root, Shot: "M02", ExternalPath: source, MotionDirection: direction, Start: 1, End: 5, Images: []EditImage{{Path: photo}}, Request: "Герой поднимает руку."})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -79,7 +79,7 @@ func TestExternalVideoCycle(t *testing.T) {
 			read := func(path string) *production.PackageView {
 				t.Helper()
 				p, err := production.ReadPackage(root, path)
-				if err != nil || p == nil || p.Request == nil || len(p.Request.Inputs) != 2 || p.Edit == nil || p.Edit.From != "external" || p.Edit.MotionDirection != direction || p.Edit.StartSeconds != 1 || p.Edit.EndSeconds != 6 {
+				if err != nil || p == nil || p.Request == nil || len(p.Request.Inputs) != 2 || p.Edit == nil || p.Edit.From != "external" || p.Edit.MotionDirection != direction || p.Edit.StartSeconds != 1 || p.Edit.EndSeconds != 5 || p.Edit.Seconds != 4 {
 					t.Fatal("Потерян способ или участок", path, err)
 				}
 				if string(p.Request.Command) != `"`+command+`"` || string(p.Request.Model) != `"`+model+`"` {

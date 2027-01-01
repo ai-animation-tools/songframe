@@ -15,16 +15,7 @@ import { ImageThumbnail } from '../../../components/ImageThumbnail';
 import { LinkedText } from '../../../components/LinkedText';
 import { IMAGE_FILTER, VIDEO_GUIDE_FILTER } from '../../../file-filters';
 import { useApp } from '../../../state';
-import {
-  editCastImages,
-  editSegmentLength,
-  editSegmentProblem,
-  editSegmentProblemText,
-  formatEditSeconds,
-  initialEditSegment,
-  type EditItem,
-  type EditSegment
-} from '../editVideo';
+import { editCastImages, guideProblem, editSegmentProblemText, formatEditSeconds, type EditItem } from '../editVideo';
 import { EditVideoSegment } from './EditVideoSegment';
 import { ShootingModelChoice, shootingModelProblem } from './ShootingModelChoice';
 
@@ -79,9 +70,8 @@ export function VideoGuideDialog({
   const [imageError, setImageError] = useState<string | null>(null);
   const [cast, setCast] = useState<CastView | null>(null);
   const [castError, setCastError] = useState(false);
-  const [segment, setSegment] = useState<Partial<EditSegment>>({});
+  const [start, setStart] = useState<number | undefined>(0);
   const [startValid, setStartValid] = useState(true);
-  const [endValid, setEndValid] = useState(true);
   const [image, setImage] = useState<EditItem | null>(null);
   const [gallery, setGallery] = useState<{ images: GalleryImage[]; index: number } | null>(null);
   const [request, setRequest] = useState('');
@@ -99,23 +89,12 @@ export function VideoGuideDialog({
 
   const source = options?.source;
   const limits = options && mode ? guideLimits(options, mode, direction) : null;
-  const problem = source && limits ? (!startValid || !endValid ? 'invalid' : editSegmentProblem(segment, source.seconds, limits)) : null;
+  const end = options && startValid && start !== undefined ? start + options.windowSeconds : undefined;
+  const problem = options && limits ? guideProblem(startValid ? start : undefined, options.source.seconds, options.windowSeconds, limits) : null;
   const segmentReason = options && mode ? (limits?.unavailableReason ?? (!limits ? texts.modeUnavailable : null)) : null;
   const shootingOptions = setup?.options ?? [];
   const modelProblem = mode ? shootingModelProblem(shootingOptions, mode, model) : null;
   const candidates = editCastImages(options?.heroes ?? [], cast);
-  const shortWindow =
-    !!options &&
-    !problem &&
-    segment.start !== undefined &&
-    segment.end !== undefined &&
-    editSegmentLength({ start: segment.start, end: segment.end }) < options.windowSeconds - 0.0005;
-  const setInitialSegment = (loaded: ProductionExternalEditOptions, nextMode: GuideMode): void => {
-    const nextLimits = guideLimits(loaded, nextMode, direction);
-    setSegment(nextLimits ? initialEditSegment(loaded.source, nextLimits.maxSeconds) : {});
-    setStartValid(true);
-    setEndValid(true);
-  };
   const pickVideo = async (): Promise<void> => {
     if (!mode) return;
     setLoading(true);
@@ -125,7 +104,8 @@ export function VideoGuideDialog({
       if (!path) return;
       setOptions(null);
       const loaded = await window.api.productionWorkflow.externalEditOptions(project, shot, path);
-      setInitialSegment(loaded, mode);
+      setStart(0);
+      setStartValid(true);
       setOptions(loaded);
     } catch (reason) {
       setVideoError(describeError(reason));
@@ -152,7 +132,7 @@ export function VideoGuideDialog({
           ? texts.videoRequired
           : (segmentReason ??
             modelProblem ??
-            (problem && limits ? editSegmentProblemText(problem, limits) : null) ??
+            (problem && limits ? editSegmentProblemText(problem, limits, options?.windowSeconds) : null) ??
             (!image ? texts.imageRequired : !request.trim() ? texts.instructionRequired : null));
 
   return (
@@ -169,15 +149,15 @@ export function VideoGuideDialog({
       cancelDisabled={busy}
       onClose={onClose}
       onConfirm={() => {
-        if (reason || !source || !image || segment.start === undefined || segment.end === undefined) return;
+        if (reason || !source || !image || start === undefined || end === undefined) return;
         onCreate({
           project,
           shot,
           externalPath: source.path,
           ...(mode === 'motion' ? { motionDirection: direction } : {}),
           ...(model ? { shootingModel: model } : {}),
-          start: segment.start,
-          end: segment.end,
+          start,
+          end,
           request: request.trim(),
           images: [{ path: image.path, ...(image.entity ? { entity: image.entity } : {}) }],
           looks: []
@@ -199,7 +179,6 @@ export function VideoGuideDialog({
             value={mode ?? ''}
             onChange={(event) => {
               const next = event.target.value as GuideMode;
-              if (options && segment.end === undefined) setInitialSegment(options, next);
               setModel('');
               setMode(next);
             }}
@@ -273,17 +252,14 @@ export function VideoGuideDialog({
             sourceDetails={texts.metadata({ seconds: formatEditSeconds(source.seconds), fps: sourceFrameRate(source.frameRate) })}
             previewError={texts.videoPreviewError}
             segmentTitle={texts.segment}
-            segment={segment}
+            segment={{ start, end }}
+            windowSeconds={options.windowSeconds}
             limits={limits}
             problem={problem}
             busy={busy || loading}
-            onChange={(edge, value) => setSegment((current) => ({ ...current, [edge]: value }))}
+            onChange={(_, value) => setStart(value)}
             onStartValidity={setStartValid}
-            onEndValidity={setEndValid}
           />
-        ) : null}
-        {source && limits && !segmentReason && shortWindow && options ? (
-          <Alert severity="warning">{texts.shortWindow({ window: formatEditSeconds(options.windowSeconds) })}</Alert>
         ) : null}
         {options ? (
           <Stack component="section" aria-label={texts.image} spacing={1.5} sx={{ alignItems: 'flex-start' }}>

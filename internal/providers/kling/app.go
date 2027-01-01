@@ -108,6 +108,18 @@ func RequestRules() mediaapi.RequestRules {
 					{Name: "keepOriginalSound", Values: []any{false}},
 				},
 			},
+			// Движение переносится на героя из image. Пределы исходного видео и
+			// предел для image_direction — из объявления motion_control.
+			Motion: &mediaapi.MotionRules{
+				Command:   motionCommand,
+				Models:    []string{"kling-video-v3_0", "kling-video-v2_6"},
+				ImageSlot: "image", VideoSlot: "video",
+				DirectionParameter: "motionDirection",
+				VideoDirection:     "motion_direction", ImageDirection: "image_direction",
+				MinSeconds: 3, MaxSeconds: 30.5, ImageDirectionMaxSeconds: 10,
+				MinShortEdge: 340, MaxLongEdge: 3850, SDROnly: true,
+				Defaults: []mediaapi.ParameterDefault{{Name: "keepOriginalSound", Values: []any{false}}},
+			},
 		},
 	}
 }

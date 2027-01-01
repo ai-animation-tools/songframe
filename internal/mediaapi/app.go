@@ -82,6 +82,27 @@ type VideoRules struct {
 	// Edit — режим правки готового ролика: исходное видео плана меняется по промпту, герои,
 	// движение и камера исходника сохраняются; nil — правки видео у провайдера нет.
 	Edit *EditRules
+	// Motion — съёмка с переносом движения из видео на героя с изображения.
+	// nil — провайдер не поддерживает перенос движения.
+	Motion *MotionRules
+}
+
+// MotionRules — запрос нового видео с изображением героя и эталоном движения.
+// Длительность выхода определяется видеоэталоном.
+type MotionRules struct {
+	Command              string
+	Models               []string
+	ImageSlot, VideoSlot string
+	// DirectionParameter и его значения для ориентации по видео или по изображению.
+	DirectionParameter             string
+	VideoDirection, ImageDirection string
+	// MinSeconds и MaxSeconds — границы длины эталона; у ориентации по изображению
+	// свой верхний предел.
+	MinSeconds, MaxSeconds, ImageDirectionMaxSeconds float64
+	MinShortEdge, MaxLongEdge                        int
+	SDROnly                                          bool
+	// Defaults — значения параметров режима, как VideoRules.Defaults.
+	Defaults []ParameterDefault
 }
 
 // EditRules — запрос правки готового видео: исходный ролик в своём слоте и картинки-образцы того,

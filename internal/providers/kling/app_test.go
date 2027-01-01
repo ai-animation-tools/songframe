@@ -2,9 +2,13 @@ package kling
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
+	"songframe/internal/golden"
 	"songframe/internal/toolrt"
 )
 
@@ -74,6 +78,88 @@ func TestEditRules(t *testing.T) {
 	want := map[string]any{"aspect_ratio": []any{"auto"}, "prefer_multi_shots": []any{false}, "enable_audio": []any{false}, "keepOriginalSound": []any{false}}
 	if fmt.Sprint(values) != fmt.Sprint(want) {
 		t.Fatalf("параметры режима: %v", values)
+	}
+}
+
+// Каталог и отправка Motion Control работают через обычный сеанс MCP.
+func TestMotionControlSession(t *testing.T) {
+	script := golden.ParseValue(t, `{
+		"tools":{"return":[{"name":"motion_control"}]},
+		"call":{
+			"who_am_i":{"return":{"availableModels":{"motion_control":{
+				"defaultModel":"kling-video-v3_0",
+				"models":[{"model":"kling-video-v3_0","arguments":[
+					{"name":"prompt","required":true},
+					{"name":"motionDirection","required":true,"allowedValues":["image_direction","motion_direction"]},
+					{"name":"resolution","allowedValues":["720p","1080p"]},
+					{"name":"keepOriginalSound","default":"true","allowedValues":["true","false"]}
+				],"inputs":[{"name":"image","required":true},{"name":"video","required":false}]}]
+			}}}},
+			"motion_control":{"return":{"generationId":"motion-1","creditsConsumed":12}}
+		},
+		"upload":{
+			"hero.png":{"return":"https://example.invalid/hero.png"},
+			"reference.mp4":{"return":"https://example.invalid/reference.mp4"}
+		}
+	}`).(*toolrt.Dict)
+	var log []any
+	adapter := &Adapter{newSession: func(time.Duration, any) session {
+		return &fakeSession{script: script, log: &log}
+	}}
+	report, err := adapter.Capabilities(t.Context(), "video", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reports := report.Value("reports").([]any)
+	if len(reports) != 1 || field(reports[0], "command") != motionCommand {
+		t.Fatalf("каталог: %s", dumps(t, report))
+	}
+	model := field(field(reports[0], "models"), "kling-video-v3_0")
+	directions := field(field(field(model, "arguments"), "motionDirection"), "allowed").([]any)
+	slots := field(model, "slots").(*toolrt.Dict)
+	rules := RequestRules().Video.Motion
+	if rules == nil || rules.Command != motionCommand ||
+		!slices.Equal(directions, []any{rules.ImageDirection, rules.VideoDirection}) ||
+		!slices.Equal(slots.Keys(), []string{rules.ImageSlot, rules.VideoSlot}) {
+		t.Fatalf("объявление команды не соответствует правилам: %s", dumps(t, model))
+	}
+
+	files := map[string]string{"prompt.txt": "Keep the red coat.", "hero.png": "изображение", "reference.mp4": "видео"}
+	directory := t.TempDir()
+	for name, contents := range files {
+		if err := os.WriteFile(filepath.Join(directory, name), []byte(contents), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	request := golden.ParseValue(t, `{"kind":"video","command":"motion_control","model":"kling-video-v3_0",
+		"parameters":{"motionDirection":"image_direction","keepOriginalSound":false,"resolution":"1080p"},
+		"prompt":{"path":"prompt.txt"},
+		"inputs":[{"flag":"input","slot":"image","path":"hero.png"},{"flag":"input","slot":"video","path":"reference.mp4"}]
+	}`).(*toolrt.Dict)
+	result, err := adapter.Submit(t.Context(), directory, request, toolrt.NewDict(), 0)
+	if err != nil || result.Value("generation_id") != "motion-1" {
+		t.Fatalf("отправка: %v, %v", result, err)
+	}
+	want := golden.ParseValue(t, `{
+		"model":"kling-video-v3_0",
+		"arguments":[
+			{"name":"prompt","value":"Keep the red coat."},
+			{"name":"keepOriginalSound","value":"false"},
+			{"name":"motionDirection","value":"image_direction"},
+			{"name":"resolution","value":"1080p"}
+		],
+		"rationale":"",
+		"inputs":[
+			{"name":"image","inputType":"URL","url":"https://example.invalid/hero.png"},
+			{"name":"video","inputType":"URL","url":"https://example.invalid/reference.mp4"}
+		]
+	}`)
+	got := log[len(log)-1].([]any)
+	if got[0] != "call" || got[1] != motionCommand || dumps(t, got[2]) != dumps(t, want) {
+		t.Errorf("запрос Kling: %s", dumps(t, got))
+	}
+	if warnings, err := SnapshotWarnings(request); err != nil || len(warnings) != 0 {
+		t.Errorf("Motion Control не требует авто-раскадровки: %v, %v", warnings, err)
 	}
 }
 

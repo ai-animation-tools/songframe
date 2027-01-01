@@ -12,6 +12,11 @@ import "songframe/internal/toolrt"
 // включает prefer_multi_shots.
 var multiShotModels = map[string]bool{"kling-video-v3_0": true, "kling-video-v3_0_omni": true}
 
+// usesMultiShot — Motion Control не объявляет авто-раскадровку у той же модели v3_0.
+func usesMultiShot(command, model string) bool {
+	return command != motionCommand && multiShotModels[model]
+}
+
 // textMultiShot — предупреждение о снимке без явного prefer_multi_shots.
 const textMultiShot = "запрос к модели с авто-раскадровкой отправлен без prefer_multi_shots: " +
 	"у сервиса значение по умолчанию true"
@@ -26,7 +31,8 @@ func SnapshotWarnings(snapshot *toolrt.Dict) ([][2]string, error) {
 		return nil, err
 	}
 	name, isString := model.(string)
-	if !isString || !multiShotModels[name] {
+	command, _ := snapshot.Value("command").(string)
+	if !isString || !usesMultiShot(command, name) {
 		return [][2]string{}, nil
 	}
 	if values, ok := parameters.(*toolrt.Dict); ok && !values.Has("prefer_multi_shots") && !snapshot.Has("prefer_multi_shots") {

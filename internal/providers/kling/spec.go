@@ -9,10 +9,12 @@ import (
 	"songframe/internal/toolrt"
 )
 
+const motionCommand = "motion_control"
+
 // KindCommands — команды генерации по видам медиа (порядок — порядок каталога возможностей).
 var KindCommands = map[string][]string{
 	"image": {"text_to_image", "image_to_image"},
-	"video": {"text_to_video", "image_to_video", "omni_ref_video", "motion_control"},
+	"video": {"text_to_video", "image_to_video", "omni_ref_video", motionCommand},
 }
 
 // commands — COMMANDS: все команды.
@@ -144,11 +146,12 @@ func (a *Adapter) ValidateSpec(spec *toolrt.Dict) error {
 	}
 	if toolrt.Equal(kind, "video") {
 		modelName, _ := model.(string)
+		requiresMultiShot := usesMultiShot(name, modelName)
 		hasMultiShot, err := toolrt.Contains(parameters, "prefer_multi_shots")
-		if err != nil && multiShotModels[modelName] {
+		if err != nil && requiresMultiShot {
 			return err
 		}
-		if multiShotModels[modelName] && !hasMultiShot {
+		if requiresMultiShot && !hasMultiShot {
 			return valueError(textMultiShotsRequired)
 		}
 		hasResolution, err := toolrt.Contains(parameters, "resolution")

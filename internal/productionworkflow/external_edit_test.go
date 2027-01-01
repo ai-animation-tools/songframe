@@ -30,7 +30,7 @@ func TestExternalEditVariableFrameRate(t *testing.T) {
 	// Первые три секунды имеют 15 кадров/с, оставшиеся три — 30. Цвет меняется на
 	// отметке 3 с, которая не совпадает с девяностым кадром файла.
 	filter := "drawbox=color=blue:t=fill:enable='gte(t,3)',select='gte(t,3)+not(mod(n,2))'"
-	if output, err := exec.CommandContext(ctx, ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=red:s=640x360:r=30:d=6",
+	if output, err := exec.CommandContext(ctx, ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=red:s=1920x1080:r=30:d=6",
 		"-vf", filter, "-fps_mode", "vfr", "-c:v", "libx264", "-preset", "ultrafast", video).CombinedOutput(); err != nil {
 		t.Fatalf("создание эталона: %v, %s", err, output)
 	}
@@ -70,6 +70,9 @@ func TestExternalEditRejectsInvalidMediaBeforePublishing(t *testing.T) {
 		spec EditProbe
 		dir  string
 	}{
+		{name: "квадрат вместо широкого кадра", want: "1440×1440", spec: EditProbe{FPS: 24, Width: 1440, Height: 1440}},
+		{name: "те же пропорции, другое разрешение", want: "1920×1080", spec: EditProbe{FPS: 30, Width: 1280, Height: 720}, dir: motionFromVideo},
+		{name: "ориентация по фото", want: "1920×1080", spec: EditProbe{FPS: 30, Width: 1080, Height: 1920}, dir: motionFromImage},
 		{name: "HDR", want: "SDR", spec: EditProbe{HDR: true, FPS: 30}},
 		{name: "низкая частота", want: "от 24 до 60", spec: EditProbe{FPS: 15}},
 		{name: "размер эталона движения", want: "короткая сторона", spec: EditProbe{FPS: 30, Width: 320, Height: 180}, dir: motionFromVideo},
@@ -314,5 +317,30 @@ func TestExternalEditAgentRequest(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Размер берётся из настроек конкретного проекта, в том числе для вертикального кадра.
+func TestExternalFrameReason(t *testing.T) {
+	for _, test := range []struct {
+		resolution, aspect string
+		width, height      int
+		allowed            bool
+	}{
+		{"720p", "16:9", 1280, 720, true},
+		{"720p", "16:9", 1278, 720, false},
+		{"1080p", "9:16", 1080, 1920, true},
+		{"1080p", "1:1", 1080, 1080, true},
+		{"1080p", "auto", 1440, 1080, true},
+		{"1080p", "auto", 1280, 720, false},
+		{"4k", "16:9", 3840, 2160, true},
+	} {
+		settings := dynvalue.NewObject()
+		settings.Set("resolution", test.resolution)
+		settings.Set("aspect_ratio", test.aspect)
+		reason := externalFrameReason(&Context{Settings: settings}, EditProbe{Width: test.width, Height: test.height})
+		if (reason == "") != test.allowed {
+			t.Errorf("%+v: причина отказа %q", test, reason)
+		}
 	}
 }

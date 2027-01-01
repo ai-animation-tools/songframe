@@ -28,6 +28,7 @@ import { receivingPackage, receivedPackage } from '../../testing/resultStories';
 import {
   editPackage,
   longPageShots,
+  GUIDE_SIZE_ERROR,
   PAGE_ACTION_ERROR,
   PAGE_READ_ERROR,
   PAGE_REVIEW_ERROR,
@@ -3304,6 +3305,10 @@ export const VideoGuideMotion: Story = {
     await userEvent.click(dialog.getByRole('radio', { name: new RegExp(guide.replace) }));
     await userEvent.click(dialog.getByRole('button', { name: guide.pickVideo }));
     await expect(await dialog.findByLabelText(guide.videoTitle)).toBeVisible();
+    await expect(dialog.getByText(GUIDE_SIZE_ERROR)).toBeVisible();
+    await userEvent.click(dialog.getByRole('radio', { name: new RegExp(guide.motion) }));
+    await expect(dialog.getByText(GUIDE_SIZE_ERROR)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: guide.next })).toBeDisabled();
     await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(counts(context)).toHaveTextContent('Правок: нет.');

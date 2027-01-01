@@ -5,7 +5,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import type { ProductionEditInput } from '@shared/production-workflow';
 import { productionTexts } from '@shared/texts/production';
-import { storyVideoGuideOptions } from '../../../testing/productionPageStories';
+import { GUIDE_SIZE_ERROR, guidePicker, storyVideoGuideOptions } from '../../../testing/productionPageStories';
 import { createStoryApi, STORY_IMAGE_PATH, STORY_VIDEO_PATH, type StoryOptions } from '../../../testing/storybook';
 import { VideoGuideDialog } from './VideoGuideDialog';
 
@@ -22,10 +22,11 @@ function VideoGuideStory() {
 }
 
 const options: StoryOptions = {
-  createApi: () =>
-    createStoryApi({
+  createApi: () => {
+    const pickGuide = guidePicker();
+    return createStoryApi({
       productionWorkflow: { externalEditOptions: async (_project, _shot, path) => storyVideoGuideOptions(path) },
-      dialog: { pickFiles: async () => [STORY_VIDEO_PATH] },
+      dialog: { pickFiles: async () => [pickGuide()] },
       cast: {
         view: async () => ({
           cast: {
@@ -49,7 +50,8 @@ const options: StoryOptions = {
           problems: []
         })
       }
-    })
+    });
+  }
 };
 
 const meta = {
@@ -69,6 +71,11 @@ export const ReplaceHero: Story = {
     await expect(dialog.getByRole('button', { name: texts.next })).toBeDisabled();
     await userEvent.click(dialog.getByRole('radio', { name: new RegExp(texts.replace) }));
     await userEvent.click(dialog.getByRole('button', { name: texts.pickVideo }));
+    await expect(await dialog.findByText(GUIDE_SIZE_ERROR)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: texts.next })).toBeDisabled();
+    await userEvent.click(dialog.getByRole('button', { name: texts.replaceVideo }));
+    await expect(await dialog.findByText(texts.videoFilename({ name: 'story-video.mp4' }))).toBeVisible();
+    await expect(dialog.queryByText(GUIDE_SIZE_ERROR)).not.toBeInTheDocument();
     const end = await dialog.findByRole('spinbutton', { name: productionTexts.editVideo.segment.end });
     await expect(end).toHaveValue(10);
     await userEvent.click(await dialog.findByRole('button', { name: texts.useImage }));

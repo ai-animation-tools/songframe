@@ -1,12 +1,15 @@
 package productionworkflow
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/mediaapi"
@@ -122,13 +125,14 @@ func (w *Workflow) ExternalEditOptionsFor(ctx context.Context, project, shot, pa
 			options.Heroes = append(options.Heroes, EditHero{Code: entity.Code, Name: entity.Name})
 		}
 	}
+	frameReason := externalFrameReason(c, probe)
 	if edit := rules.Edit; edit != nil {
-		options.Replace = &EditModeOption{MinSeconds: edit.MinSeconds, MaxSeconds: edit.MaxSeconds, UnavailableReason: replacementMediaReason(edit, probe)}
+		options.Replace = &EditModeOption{MinSeconds: edit.MinSeconds, MaxSeconds: edit.MaxSeconds, UnavailableReason: cmp.Or(replacementMediaReason(edit, probe), frameReason)}
 	}
 	if motion := rules.Motion; motion != nil {
 		options.Motion = &EditModeOption{
 			MinSeconds: motion.MinSeconds, MaxSeconds: motion.MaxSeconds, ImageDirectionMaxSeconds: motion.ImageDirectionMaxSeconds,
-			UnavailableReason: motionMediaReason(motion, probe),
+			UnavailableReason: cmp.Or(motionMediaReason(motion, probe), frameReason),
 		}
 	}
 	return options, nil
@@ -147,6 +151,41 @@ func externalEditPath(path string) (string, error) {
 		return "", errors.New(textExternalEditSourceFile)
 	}
 	return real, nil
+}
+
+// Для внешнего эталона сверяем точный размер кадра до выбора участка и на копии
+// при создании попытки. У вертикального видео разрешение задаёт ширину.
+func externalFrameReason(c *Context, probe EditProbe) string {
+	resolution, _ := c.Settings.Value("resolution").(string)
+	aspect, _ := c.Settings.Value("aspect_ratio").(string)
+	short, _ := strconv.Atoi(strings.TrimSuffix(resolution, "p"))
+	if resolution == "4k" {
+		short = 2160
+	}
+	if short <= 0 {
+		return "Укажите разрешение видео в настройках проекта."
+	}
+	if aspect == "auto" {
+		if min(probe.Width, probe.Height) != short {
+			return fmt.Sprintf("Размер видео %d×%d. Выберите ролик с короткой стороной %d пикселей.", probe.Width, probe.Height, short)
+		}
+		return ""
+	}
+	ratio, ok := mediaapi.ParseFrameRatio(aspect)
+	if !ok || !positiveFinite(float64(ratio)) {
+		return "Укажите пропорции видео в настройках проекта."
+	}
+	// Округляем длинную сторону до ближайшего чётного числа пикселей.
+	width, height := short, short
+	if ratio >= 1 {
+		width = 2 * int(math.Round(float64(short)*float64(ratio)/2))
+	} else {
+		height = 2 * int(math.Round(float64(short)/float64(ratio)/2))
+	}
+	if probe.Width != width || probe.Height != height {
+		return fmt.Sprintf("Размер видео %d×%d. Выберите ролик %d×%d, как в настройках проекта.", probe.Width, probe.Height, width, height)
+	}
+	return ""
 }
 
 func replacementMediaReason(rules *mediaapi.EditRules, probe EditProbe) string {
@@ -213,6 +252,9 @@ func (w *Workflow) checkExternalEdit(c *Context, direction string, probe EditPro
 		}
 	default:
 		return errors.New(textExternalMotionDirection)
+	}
+	if reason := externalFrameReason(c, probe); reason != "" {
+		return errors.New(reason)
 	}
 	if seconds < minimum-1e-6 || seconds > maximum+1e-6 {
 		return fmt.Errorf("Участок видео-эталона — %s с. Для выбранного способа нужен участок от %s до %s с. Измените границы или выберите другой ролик.",

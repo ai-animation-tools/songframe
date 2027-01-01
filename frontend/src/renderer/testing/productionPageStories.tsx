@@ -168,13 +168,26 @@ export function storyEditOptions(kit: boolean, maxInputs = 3, heroes: { code: st
   };
 }
 
+export const GUIDE_SIZE_ERROR = 'Размер видео 1440×1440. Выберите ролик 1920×1080, как в настройках проекта.';
+
+/** Сначала выбирают квадратный ролик, затем подходящий эталон. */
+export function guidePicker() {
+  let first = true;
+  return () => {
+    const path = first ? '/mock/story-derived-source-150.mp4' : STORY_VIDEO_PATH;
+    first = false;
+    return path;
+  };
+}
+
 export function storyVideoGuideOptions(path: string, windowSeconds = 5): ProductionExternalEditOptions {
+  const unavailableReason = path !== STORY_VIDEO_PATH ? GUIDE_SIZE_ERROR : undefined;
   return {
     source: { video: 'external', path, seconds: 12, frameRate: '24/1' },
     windowSeconds,
     heroes: [{ code: 'hero', name: 'Фёдор' }],
-    replace: { minSeconds: 3, maxSeconds: 10 },
-    motion: { minSeconds: 3, maxSeconds: 30.5, imageDirectionMaxSeconds: 10 }
+    replace: { minSeconds: 3, maxSeconds: 10, unavailableReason },
+    motion: { minSeconds: 3, maxSeconds: 30.5, imageDirectionMaxSeconds: 10, unavailableReason }
   };
 }
 
@@ -465,6 +478,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
       const timers = new Map<ReturnType<typeof setTimeout>, () => void>();
       let version = 0;
       let disposed = false;
+      const pickGuide = guidePicker();
       let failedAction = false;
       let failedFrameInstruction = false;
       let question = 0;
@@ -1871,9 +1885,10 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
         },
         // Видео выбирается окном с фильтром MP4 (своё видео, ручная генерация), иначе — изображение опоры.
         dialog: {
-          pickFiles: async (request) => [
-            request?.filters?.some((filter) => filter.extensions.includes('mp4')) || options.manual || manualMethods.size ? STORY_VIDEO_PATH : STORY_IMAGE_PATH
-          ]
+          pickFiles: async (request) => {
+            if (request?.filters?.some((filter) => filter.extensions.includes('mp4'))) return [options.videoGuide ? pickGuide() : STORY_VIDEO_PATH];
+            return [options.manual || manualMethods.size ? STORY_VIDEO_PATH : STORY_IMAGE_PATH];
+          }
         },
         shell: {
           openPath: async (path) => {

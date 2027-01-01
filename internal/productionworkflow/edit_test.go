@@ -94,7 +94,7 @@ func editWorkflow(t *testing.T, run *goldenRun) *Workflow {
 			if err != nil {
 				return EditProbe{}, err
 			}
-			probe := EditProbe{Seconds: 12, FrameRate: "30/1", FPS: editFPS, Frames: editFrames, Width: 1280, Height: 720}
+			probe := EditProbe{Seconds: 12, FrameRate: "30/1", FPS: editFPS, Frames: editFrames, Width: 1920, Height: 1080}
 			if filepath.Base(filepath.Dir(path)) == "edit" {
 				_, bounds, _ := strings.Cut(string(data), ":")
 				var first, last int

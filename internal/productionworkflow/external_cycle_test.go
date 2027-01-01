@@ -52,7 +52,7 @@ func TestExternalVideoCycle(t *testing.T) {
 			}
 			photo := testSheet(t, 80).Path
 			source := filepath.Join(t.TempDir(), "Эталон.mp4")
-			if out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=green:s=1280x720:r=30:d=7", "-c:v", "libx264", "-preset", "ultrafast", source).CombinedOutput(); err != nil {
+			if out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=green:s=1920x1080:r=30:d=7", "-c:v", "libx264", "-preset", "ultrafast", source).CombinedOutput(); err != nil {
 				t.Fatal(err, string(out))
 			}
 			v, err := w.CreateEdit(ctx, EditInput{Project: root, Shot: "M02", ExternalPath: source, MotionDirection: direction, Start: 1, End: 6, Images: []EditImage{{Path: photo}}, Request: "Герой поднимает руку."})

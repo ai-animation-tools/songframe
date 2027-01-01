@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -137,14 +138,18 @@ func TestExternalEditRejectsOversizePreparedCut(t *testing.T) {
 		t.Fatal(err)
 	}
 	photo := editPNG(t, run, "source/props/actor.png", "")
+	before := treeBytes(t, run.project)
 	if _, err := w.CreateEdit(t.Context(), EditInput{
 		Project: run.project, Shot: "M02", ExternalPath: video, Start: 0, End: 4,
 		Request: "Заменить героя.", Images: []EditImage{{Path: photo}},
-	}); err == nil || !strings.Contains(err.Error(), "участок больше 200 МБ") {
+	}); err == nil || err.Error() != "Подготовленный участок больше 200 МБ. Выберите другое начало участка или другой ролик." {
 		t.Fatalf("проверка размера подготовленного участка: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(run.project, "plan", "batches", "M02-attempt-01")); !os.IsNotExist(err) {
 		t.Fatalf("непригодный участок оставил попытку: %v", err)
+	}
+	if !reflect.DeepEqual(before, treeBytes(t, run.project)) {
+		t.Fatal("после отказа изменились файлы проекта")
 	}
 }
 

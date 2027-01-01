@@ -208,7 +208,7 @@ func checkExternalEditSize(path string, rules *mediaapi.EditRules) error {
 		return err
 	}
 	if info.Size() > rules.MaxBytes {
-		return fmt.Errorf("Подготовленный участок больше %g МБ. Сократите его или выберите другой ролик.", float64(rules.MaxBytes)/1e6)
+		return fmt.Errorf("Подготовленный участок больше %g МБ. Выберите другое начало участка или другой ролик.", float64(rules.MaxBytes)/1e6)
 	}
 	return nil
 }

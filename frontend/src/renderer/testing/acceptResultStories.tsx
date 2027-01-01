@@ -52,6 +52,7 @@ export function AcceptResultStory({
     const pkg = deliveryPackage();
     return {
       ...pkg,
+      ...(media?.sheetStart && { request: { ...pkg.request!, sheet: { path: '/mock/story-frame-a.png', notes: '' } } }),
       resultToken: missingToken ? undefined : DELIVERY_RESULT_TOKEN,
       timing: { ...pkg.timing!, frames: windowFrames, window_seconds: windowFrames / DEFAULT_FPS }
     };

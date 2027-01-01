@@ -641,6 +641,8 @@ export const productionTexts = {
     quoteMismatch: 'Оценка относится к другому запросу. Откройте попытку заново.'
   },
   acceptResultDialog: {
+    sheetPending: 'Ищем начало сцены после листа…',
+    sheetStart: (frame: { frame: number; seconds: string }) => `Предлагаем начать после листа с отметки «${cutFrameTime(frame)}». Границы можно изменить.`,
     title: ({ shot }: { shot: string }) => `Принять результат ${shot}`,
     replace: 'Заменить комплект',
     accept: labels.accept,

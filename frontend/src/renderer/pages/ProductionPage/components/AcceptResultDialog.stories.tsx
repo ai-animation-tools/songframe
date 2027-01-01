@@ -48,6 +48,22 @@ async function done(canvasElement: HTMLElement): Promise<void> {
   await closed(canvasElement);
 }
 
+export const SheetShort: Story = {
+  name: 'По листу · дефицит после перехода и ручная правка',
+  tags: ['ci'],
+  args: { media: { seconds: 6, width: 1920, height: 1080, frameRate: '24/1', sheetStart: 40 } },
+  play: async ({ canvasElement }) => {
+    const dialog = await open(canvasElement);
+    const start = dialog.getByRole('spinbutton', { name: texts.cutStart });
+    await expect(start).toHaveValue(40);
+    await expect(dialog.getByRole('spinbutton', { name: texts.cutEnd })).toHaveValue(180);
+    await expect(dialog.getByRole('spinbutton', { name: texts.holdLast })).toHaveValue(0);
+    await expect(dialog.getByText(texts.cutResultShort({ frames: 140, window: 150, missing: 10 }))).toBeVisible();
+    arrow(start, 'down');
+    await waitFor(() => expect(start).toHaveValue(39));
+  }
+};
+
 export const CutDefault: Story = {
   name: 'Новый комплект · длинный оригинал обрезается до окна',
   play: async ({ canvasElement }) => {

@@ -243,6 +243,8 @@ export interface ProductionPageModelOptions {
   promptMaxChars?: number;
   /** Сведения принятого комплекта плана (production.acceptedKit); без модели — комплект без сведений генерации. */
   acceptedKit?: (shot: string) => AcceptedKit | null;
+  /** Ответ при открытии приёмки результата попытки. */
+  resultMedia?: ResultMedia;
   /** Параметры оригинала принятого комплекта (production.kitMedia); без модели — длина оригинала неизвестна. */
   kitMedia?: (shot: string) => ResultMedia | null;
   /** Первый новый участок завершается отказом задания и сохраняет прежний комплект. */
@@ -817,7 +819,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
           resultMedia: async (_project, dir) =>
             model.view.shots.flatMap((item) => item.packages).find((item) => item.dir === dir)?.request?.ownVideo
               ? { seconds: 4, width: 1080, height: 1920, frameRate: '30000/1001' }
-              : null,
+              : (options.resultMedia ?? null),
           acceptCleanup: async (_project, shot, dir) => cleanupFor(shot, dir),
           spend: async (_project, shot) => spends.spend(shot),
           projectSpend: async () => spends.project(),

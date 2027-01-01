@@ -728,6 +728,11 @@ export interface ResultMedia {
      * FrameRate — r_frame_rate видеопотока как есть («30/1», «30000/1001»).
      */
     "frameRate": string;
+
+    /**
+     * SheetStart — предложенное начало сцены в кадрах проекта, если найдено вступление с листом.
+     */
+    "sheetStart"?: number;
 }
 
 /**

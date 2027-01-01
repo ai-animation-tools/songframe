@@ -757,6 +757,8 @@ export interface CleanupAttempt {
 }
 
 export interface ResultMedia {
+  /** Начало после листа в кадрах проекта, если граница найдена. */
+  sheetStart?: number;
   seconds: number;
   width: number;
   height: number;

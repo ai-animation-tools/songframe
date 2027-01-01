@@ -301,6 +301,7 @@ export function AcceptResultDialog({
   const cutProblem = beyond ? texts.beyondReason : cutResult?.severity === 'error' || cutResult?.severity === 'warning' ? cutResult.text : null;
   const confirmReason =
     (busy && texts.pending) ||
+    (target?.sheetPending && texts.sheetPending) ||
     (invalidInput && texts.cutInputsInvalid) ||
     (options.mode === 'full' && mismatch && texts.fullMismatch) ||
     cutProblem ||
@@ -346,6 +347,8 @@ export function AcceptResultDialog({
             label={productionTexts.acceptResultDialog.replaceCheckbox}
           />
         ) : null}
+        {target?.sheetPending ? <LinearProgress aria-label={texts.sheetPending} /> : null}
+        {target?.sheetStart ? <Alert severity="info">{texts.sheetStart(boundaryAt(target.sheetStart))}</Alert> : null}
         {frameMismatch ? (
           <Alert severity="info">
             {productionTexts.acceptResultDialog.frameMismatch({

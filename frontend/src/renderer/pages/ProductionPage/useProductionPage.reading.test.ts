@@ -213,6 +213,25 @@ describe('Сохранность формы приёмки', () => {
     expect(form?.options).toMatchObject(expected[input]);
   });
 
+  it.each(['found', 'failed', 'edited'] as const)('приёмка по листу до ответа о границе и после него: %s', async (outcome) => {
+    const page = await init();
+    const metadata = deferred<ResultMedia>();
+    api.media.mockReturnValueOnce(metadata.promise);
+    const pkg = received();
+    pkg.request!.sheet = { path: '/sheet.png', notes: '' };
+    page.openAccept(pkg, false);
+    const pending = render().acceptance!;
+    expect(confirmation(pending.target, pending.options).confirmDisabledReason).toBe(productionTexts.acceptResultDialog.sheetPending);
+    if (outcome === 'edited') render().updateAcceptOptions(edited);
+    if (outcome === 'failed') metadata.reject(new Error('ffprobe'));
+    else metadata.resolve({ ...media, seconds: 4, sheetStart: 12 });
+    const form = (await draw()).acceptance!;
+    expect(form.target.sheetPending).toBe(false);
+    expect(form.options).toMatchObject(
+      outcome === 'edited' ? edited : outcome === 'found' ? { mode: 'cut', cutStart: 0.4, cutEnd: 3.4, holdLast: 0 } : { mode: 'full', cutStart: 0 }
+    );
+  });
+
   it('поздние метаданные закрытого окна не меняют новое окно того же результата', async () => {
     const page = await init();
     const metadata = deferred<ResultMedia>();

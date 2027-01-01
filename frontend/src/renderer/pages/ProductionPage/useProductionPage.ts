@@ -136,16 +136,15 @@ export function useProductionPage() {
       setAcceptForm({ id, project, target, options: defaultAcceptOptions(target) });
       window.api.production
         .resultMedia(project, pkg.dir)
+        // Без ffprobe сохраняем оценку по запросу и ручной выбор.
+        .catch(() => null)
         .then((media) => {
-          if (!media) return;
           setAcceptForm((current) => {
             if (current?.id !== id) return current;
             const exact = withResultMedia(current.target, media);
             return { ...current, target: exact, options: current.edited ? current.options : defaultAcceptOptions(exact) };
           });
-        })
-        // Без ffprobe окно остаётся при оценке по запросу; Go всё равно проверит оригинал при приёмке.
-        .catch(() => undefined);
+        });
       void readCleanup(id, target);
     },
     [fps, project, readCleanup]

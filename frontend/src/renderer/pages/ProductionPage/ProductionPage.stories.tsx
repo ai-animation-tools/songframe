@@ -3498,6 +3498,27 @@ export const OrderFinal: Story = {
   }
 };
 
+export const SheetFinalResult: Story = {
+  name: 'По листу · начало участка переведённого финала',
+  tags: ['ci'],
+  parameters: {
+    songframe: options({
+      resultMedia: { seconds: 10, width: 1920, height: 1080, frameRate: '24/1', sheetStart: 15 },
+      shots: () => {
+        const pkg = finalPackage(draftResult(), 'downloaded');
+        pkg.request!.sheet = { path: '/mock/story-frame-a.png', notes: '' };
+        return baseShots({ stageLabel: 'Результат получен', packages: [pkg], attention: null });
+      }
+    })
+  },
+  play: async (context) => {
+    await shotHeading(context, 'M02');
+    await userEvent.click(await within(planStep(context, 'result')).findByRole('button', { name: texts.verdictLabels.accept }));
+    const dialog = within(await screenOf(context).findByRole('dialog'));
+    await waitFor(() => expect(dialog.getByRole('spinbutton', { name: texts.acceptResultDialog.cutStart })).toHaveValue(15));
+  }
+};
+
 export const FinalResult: Story = {
   name: 'Финал 1080p · приёмка по решению автора без повтора перевода',
   tags: ['ci'],

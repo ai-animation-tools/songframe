@@ -48,6 +48,9 @@ export interface AcceptTarget {
   /** Длина окна плана и запрошенного оригинала в кадрах: при расхождении «целиком» заведомо не подходит. */
   windowFrames?: number;
   originalFrames?: number;
+  /** Только для листа из сохранённого запроса. Ручной ввод доступен и во время анализа. */
+  sheetPending?: boolean;
+  sheetStart?: number;
   /**
    * Настоящие кадр и частота оригинала (ffprobe), если они не совпадают с кадром 1920×1080 и частотой
    * проекта: «целиком» без перекодирования недоступно, видео приводится к кадру проекта участком.
@@ -72,6 +75,7 @@ export function acceptTargetFor(pkg: PackageView, hasAsset: boolean, fps: number
     hasAsset,
     windowFrames: window,
     originalFrames: original,
+    sheetPending: !!pkg.request?.sheet,
     speechMissing: lipsync && !pkg.speech
   };
 }
@@ -81,10 +85,15 @@ export function acceptTargetFor(pkg: PackageView, hasAsset: boolean, fps: number
  * (у своего видео и ручной генерации запроса к сервису нет), несовпадающие кадр или частота закрывают «целиком».
  */
 export function withResultMedia(target: AcceptTarget, media: ResultMedia | null): AcceptTarget {
-  if (!media) return target;
+  if (!media) return target.sheetPending ? { ...target, sheetPending: false } : target;
   const originalFrames = media.seconds > 0 ? Math.round(media.seconds * target.fps) : target.originalFrames;
   const sameFrame = media.width === 1920 && media.height === 1080 && media.frameRate === `${target.fps}/1`;
-  return { ...target, originalFrames, frameMismatch: sameFrame ? undefined : { width: media.width, height: media.height, frameRate: media.frameRate } };
+  return {
+    ...target,
+    ...(target.sheetPending && { sheetPending: false, sheetStart: media.sheetStart }),
+    originalFrames,
+    frameMismatch: sameFrame ? undefined : { width: media.width, height: media.height, frameRate: media.frameRate }
+  };
 }
 
 /**
@@ -110,6 +119,15 @@ export function cleanupLines(attempts: CleanupAttempt[]): string[] {
 export function defaultAcceptOptions(target: AcceptTarget): AcceptOptions {
   const base: AcceptOptions = { mode: 'full', cutStart: 0, cutEnd: 0, speed: '1', holdFirst: 0, holdLast: 0 };
   const { windowFrames: window, originalFrames: original } = target;
+  // Дефицит после листа оставляем видимым до решения о скорости или удержании.
+  if (target.sheetStart && window && original) {
+    return {
+      ...base,
+      mode: 'cut',
+      cutStart: cutSeconds(target.sheetStart, target.fps),
+      cutEnd: cutSeconds(Math.min(original, target.sheetStart + window), target.fps)
+    };
+  }
   if (target.frameMismatch && window) {
     // Кадр или частота другие: участок по длине окна, недостающее удерживается последним кадром.
     const length = original ?? window;

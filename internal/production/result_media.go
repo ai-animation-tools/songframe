@@ -20,6 +20,8 @@ type ResultMedia struct {
 	Height  int     `json:"height"`
 	// FrameRate — r_frame_rate видеопотока как есть («30/1», «30000/1001»).
 	FrameRate string `json:"frameRate"`
+	// SheetStart — предложенное начало сцены в кадрах проекта, если найдено вступление с листом.
+	SheetStart int `json:"sheetStart,omitempty"`
 }
 
 // ResultMediaFor читает параметры первого оригинала попытки packageDir. nil без ошибки — у
@@ -30,7 +32,11 @@ func ResultMediaFor(ctx context.Context, project, packageDir string) (*ResultMed
 	if err != nil || view == nil || view.Request == nil || len(view.Request.Downloads) == 0 {
 		return nil, err
 	}
-	return probeResultMedia(ctx, view.Request.Downloads[0])
+	media, err := probeResultMedia(ctx, view.Request.Downloads[0])
+	if media != nil {
+		media.SheetStart = sheetStart(ctx, project, view.Request)
+	}
+	return media, err
 }
 
 // KitMediaFor читает параметры оригинала принятого комплекта плана (assets/shots/Mxx/original.mp4) —

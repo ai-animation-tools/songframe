@@ -115,6 +115,12 @@ describe('Граница window.api', () => {
     expect(attach).toHaveBeenCalledWith('/p', 'a', ['b'], true);
   });
 
+  it('передаёт границу после листа в кадрах проекта', async () => {
+    const media = { seconds: 6, width: 1920, height: 1080, frameRate: '24/1', sheetStart: 15 };
+    const api = createApi(bindings({ production: { ResultMedia: async () => media } }));
+    await expect(api.production.resultMedia('/p', 'a')).resolves.toStrictEqual(media);
+  });
+
   it('передаёт приёмке перечень, показанный перед очисткой', async () => {
     const accept = vi.fn(async () => ({ kind: 'accept', status: 'running', steps: [] }));
     const acceptStatic = vi.fn(accept.getMockImplementation()!);
